@@ -179,7 +179,7 @@ export default function App() {
     if (token) {
       refreshAll(token);
     }
-  }, [token]);
+  }, [token, tab]);
 
   useEffect(() => {
     if (token && selectedProfileId) {

@@ -810,7 +810,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
         input: EvaluationInputSchema.parse({
           platform: "youtube_web",
           surface: "watch",
-          channel_id: "UC_PBS_KIDS",
+          channel_id: "UC_AI_ENTERTAINMENT",
           disclosed_ai_origin: true,
           is_educational: false,
           now_utc: nowIso,

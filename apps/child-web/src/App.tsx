@@ -265,6 +265,7 @@ export default function App() {
     }
     setPinPromptProfile(null);
     setPinInput("");
+    setStatusMsg(null);
     setSelectedVideo(null);
     setEvalResult(null);
     await syncPolicy(deviceId, deviceToken);
