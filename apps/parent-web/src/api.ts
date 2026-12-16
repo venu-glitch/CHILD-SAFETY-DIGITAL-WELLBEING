@@ -4,7 +4,10 @@ export async function apiRequest<T>(
   path: string,
   options: { method?: string; body?: unknown; token?: string | null } = {}
 ): Promise<T> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = {};
+  if (options.body !== undefined) {
+    headers["content-type"] = "application/json";
+  }
   if (options.token) {
     headers.authorization = `Bearer ${options.token}`;
   }

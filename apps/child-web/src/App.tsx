@@ -403,6 +403,7 @@ export default function App() {
                   className="player-frame"
                   src={`https://www.youtube-nocookie.com/embed/${selectedVideo.youtube_embed_id}?rel=0&modestbranding=1&autoplay=0`}
                   title={selectedVideo.title}
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
                   allow="encrypted-media; picture-in-picture"
                   allowFullScreen
                 />
