@@ -1567,7 +1567,26 @@ export function buildApp(config: AppConfig): FastifyInstance {
           .prepare("SELECT family_id, role FROM guardian_memberships WHERE user_id = ?")
           .get(existing.id) as { family_id: string; role: "owner" | "co_parent" };
         const tokens = issueAuthTokens(existing.id, demoEmail, gm.family_id, gm.role);
-        return { already_seeded: true, email: demoEmail, password: "Password123!", ...tokens };
+        const demoDev = db
+          .prepare("SELECT id FROM devices WHERE family_id = ? AND status = 'active' LIMIT 1")
+          .get(gm.family_id) as { id: string } | undefined;
+        let demoDeviceToken: string | undefined;
+        if (demoDev) {
+          demoDeviceToken = generateOpaqueToken(24);
+          db.prepare("UPDATE devices SET token_hash = ? WHERE id = ?").run(
+            sha256(demoDeviceToken),
+            demoDev.id
+          );
+        }
+        return {
+          already_seeded: true,
+          email: demoEmail,
+          password: "Password123!",
+          demo_device_id: demoDev?.id,
+          demo_device_token: demoDeviceToken,
+          tamper_pin: "1234",
+          ...tokens,
+        };
       }
 
       const now = new Date().toISOString();
