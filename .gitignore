@@ -2,6 +2,8 @@ node_modules/
 dist/
 build/
 coverage/
+*.tsbuildinfo
+apps/api/data/
 .env
 .env.local
 *.db

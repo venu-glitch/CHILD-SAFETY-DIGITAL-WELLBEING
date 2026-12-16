@@ -1,5 +1,0 @@
-{
-  "keyId": "csdw-local-k1",
-  "privateKeyPem": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIPN+mW6OLjCSmB3+UBPkfTDo/gAOiEX0d29zD0AOlo0m\n-----END PRIVATE KEY-----\n",
-  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3yfSwzgC7NZtk+Nkp6k21XAfE+HvrGST5GQpfhfOpc=\n-----END PUBLIC KEY-----\n"
-}
