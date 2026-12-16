@@ -20,80 +20,69 @@ interface CatalogItem {
   surface?: "watch" | "shorts";
 }
 
-const CURATED_CATALOG: CatalogItem[] = [
+const VIDEOS: CatalogItem[] = [
   {
     id: "vid_pbs_1",
-    title: "How Rainbows Form — Nature Walk",
+    title: "How Rainbows Form",
     channel_id: "UC_PBS_KIDS",
-    channel_name: "PBS KIDS",
+    channel_name: "Nature Kids",
     youtube_embed_id: "nCPPLhPTAIk",
-    topic: "nature",
+    topic: "Nature",
     is_educational: true,
   },
   {
     id: "vid_khan_1",
-    title: "Counting & Shapes Adventure",
+    title: "Counting & Shapes",
     channel_id: "UC_KHAN_ACADEMY_KIDS",
     channel_name: "Khan Academy Kids",
     youtube_embed_id: "D0Ajq682yrA",
-    topic: "math",
-    is_educational: true,
-  },
-  {
-    id: "vid_natgeo_1",
-    title: "Amazing Ocean Animals",
-    channel_id: "UC_NATGEO_KIDS",
-    channel_name: "National Geographic Kids",
-    youtube_embed_id: "JO634272560",
-    topic: "science",
+    topic: "Math",
     is_educational: true,
   },
   {
     id: "vid_scishow_1",
-    title: "Volcanoes! (Requires Parent Approval in Strict Mode)",
+    title: "Volcanoes!",
     channel_id: "UC_SCISHOW_KIDS",
     channel_name: "SciShow Kids",
     youtube_embed_id: "lAmqsMQG3RM",
-    topic: "science",
+    topic: "Science",
     is_educational: true,
   },
   {
-    id: "vid_ai_disclosed",
-    title: "Synthetic Cartoon Story (Tier 1 Disclosed AI)",
-    channel_id: "UC_PBS_KIDS",
-    channel_name: "Disclosed AI Creator",
-    youtube_embed_id: "nCPPLhPTAIk",
-    topic: "stories",
-    disclosed_ai_origin: true,
-    is_educational: false,
-  },
-  {
     id: "vid_slop_farm",
-    title: "100x Fast-Cut AI Toy Spam (Tier 2 Synthetic Spam)",
+    title: "Fast-Cut AI Toy Spam",
     channel_id: "UC_AI_SLOP_FARM",
-    channel_name: "AutoSlop Kids 99",
+    channel_name: "Synthetic Channel",
     youtube_embed_id: "nCPPLhPTAIk",
-    topic: "entertainment",
+    topic: "AI Spam Test",
     is_educational: false,
   },
   {
     id: "vid_shorts_test",
-    title: "Endless Shorts Feed (Calm Mode Test)",
+    title: "Endless Shorts Feed",
     channel_id: "UC_PBS_KIDS",
-    channel_name: "Shorts Surface",
+    channel_name: "Shorts Test",
     youtube_embed_id: "nCPPLhPTAIk",
-    topic: "stories",
+    topic: "Shorts Test",
     surface: "shorts",
   },
 ];
+
+function friendlyReason(codes: string[]): string {
+  if (codes.includes("CALM_MODE_SHORTS_DISABLED")) return "Shorts are turned off to keep watching calm.";
+  if (codes.includes("AI_ORIGIN_SYNTHETIC_SPAM")) return "Blocked because this channel posts synthetic AI spam.";
+  if (codes.includes("AI_ORIGIN_DISCLOSED")) return "This is an AI-generated video — ask a parent first.";
+  if (codes.includes("SCHEDULE_BEDTIME_ACTIVE")) return "It's bedtime right now. See you tomorrow!";
+  if (codes.includes("DAILY_LIMIT_REACHED")) return "Time's up for today! Great job taking a break.";
+  return "This channel isn't on your approved list yet — you can ask a parent.";
+}
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 
 export default function App() {
   const [deviceId, setDeviceId] = useState<string | null>(() => localStorage.getItem("csdw_device_id"));
   const [deviceToken, setDeviceToken] = useState<string | null>(() => localStorage.getItem("csdw_device_token"));
-  const [pairingCode, setPairingCode] = useState("");
-  const [deviceName, setDeviceName] = useState("Living Room Tablet");
+  const [code, setCode] = useState("");
 
   const [activeProfile, setActiveProfile] = useState<{
     id: string;
@@ -102,74 +91,37 @@ export default function App() {
     access_mode: string;
   } | null>(null);
   const [boundProfiles, setBoundProfiles] = useState<BoundProfile[]>([]);
-  const [policyVersion, setPolicyVersion] = useState<number>(0);
-  const [dailyLimit, setDailyLimit] = useState<number>(60);
-  const [breakInterval, setBreakInterval] = useState<number>(20);
-  const [minutesUsed, setMinutesUsed] = useState<number>(0);
+  const [dailyLimit, setDailyLimit] = useState(60);
+  const [policyVersion, setPolicyVersion] = useState(1);
 
-  const [selectedVideo, setSelectedVideo] = useState<CatalogItem | null>(null);
-  const [evalResult, setEvalResult] = useState<{
-    decision: string;
-    reason_codes: string[];
-    explanation_key: string;
-    origin_label: string;
-  } | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [pinPromptProfile, setPinPromptProfile] = useState<BoundProfile | null>(null);
-  const [pinInput, setPinInput] = useState("");
+  const [selected, setSelected] = useState<CatalogItem | null>(null);
+  const [decision, setDecision] = useState<{ decision: string; reason_codes: string[] } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [pinTarget, setPinTarget] = useState<BoundProfile | null>(null);
+  const [pin, setPin] = useState("");
 
-  async function syncPolicy(devId: string, token: string) {
+  function notify(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast((c) => (c === msg ? null : c)), 3500);
+  }
+
+  async function sync(devId: string, token: string) {
     const res = await fetch(`${API_BASE}/v1/devices/${devId}/policy`, {
       headers: { "x-device-token": token },
     });
     const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error ?? "Failed to sync signed policy");
-    }
+    if (!res.ok) throw new Error(data.error ?? "Sync failed");
     setActiveProfile(data.active_profile);
     setBoundProfiles(data.bound_profiles ?? []);
-    setPolicyVersion(data.signed_bundle.payload.version);
     setDailyLimit(data.signed_bundle.payload.schedule.daily_limit_minutes);
-    setBreakInterval(data.signed_bundle.payload.schedule.break_interval_minutes);
+    setPolicyVersion(data.signed_bundle.payload.version);
   }
 
   useEffect(() => {
-    if (deviceId && deviceToken) {
-      syncPolicy(deviceId, deviceToken).catch((e) => setStatusMsg((e as Error).message));
-    }
+    if (deviceId && deviceToken) sync(deviceId, deviceToken).catch((e) => notify((e as Error).message));
   }, [deviceId, deviceToken]);
 
-  useEffect(() => {
-    if (!selectedVideo || evalResult?.decision !== "allow") return;
-    const timer = setInterval(() => setMinutesUsed((m) => m + 1), 60_000);
-    return () => clearInterval(timer);
-  }, [selectedVideo, evalResult]);
-
-  async function handlePair(e: React.FormEvent) {
-    e.preventDefault();
-    setStatusMsg(null);
-    const res = await fetch(`${API_BASE}/v1/devices/enrol`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        code: pairingCode.trim(),
-        display_name: deviceName,
-        platform: "child_web_player",
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setStatusMsg(data.error ?? "Pairing failed");
-      return;
-    }
-    localStorage.setItem("csdw_device_id", data.device_id);
-    localStorage.setItem("csdw_device_token", data.device_token);
-    setDeviceId(data.device_id);
-    setDeviceToken(data.device_token);
-  }
-
-  async function handleDemoPair() {
-    setStatusMsg(null);
+  async function handleDemo() {
     const res = await fetch(`${API_BASE}/v1/dev/seed-demo`, { method: "POST" });
     const data = await res.json();
     if (data.demo_device_id && data.demo_device_token) {
@@ -177,16 +129,28 @@ export default function App() {
       localStorage.setItem("csdw_device_token", data.demo_device_token);
       setDeviceId(data.demo_device_id);
       setDeviceToken(data.demo_device_token);
-      setStatusMsg("Connected to Maple Family Shared Tablet (Tamper PIN: 1234).");
-    } else {
-      setStatusMsg("Demo already seeded — generate a 6-digit pairing code in Parent Dashboard.");
+      notify("Connected to Living Room Tablet");
     }
   }
 
-  async function handleSelectVideo(item: CatalogItem) {
+  async function handlePair(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch(`${API_BASE}/v1/devices/enrol`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: code.trim(), display_name: "Kids Tablet", platform: "child_web_player" }),
+    });
+    const data = await res.json();
+    if (!res.ok) return notify(data.error ?? "Invalid code");
+    localStorage.setItem("csdw_device_id", data.device_id);
+    localStorage.setItem("csdw_device_token", data.device_token);
+    setDeviceId(data.device_id);
+    setDeviceToken(data.device_token);
+  }
+
+  async function openVideo(item: CatalogItem) {
     if (!deviceToken || !activeProfile) return;
-    setStatusMsg(null);
-    setSelectedVideo(item);
+    setSelected(item);
     const res = await fetch(`${API_BASE}/v1/decisions/evaluate`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-device-token": deviceToken },
@@ -197,39 +161,20 @@ export default function App() {
           surface: item.surface ?? "watch",
           channel_id: item.channel_id,
           video_id: item.id,
-          topics: [item.topic],
+          topics: [item.topic.toLowerCase()],
           disclosed_ai_origin: Boolean(item.disclosed_ai_origin),
           is_educational: Boolean(item.is_educational),
           now_utc: new Date().toISOString(),
           local_hour: new Date().getHours(),
-          minutes_used_today: minutesUsed,
+          minutes_used_today: 0,
         },
       }),
     });
     const data = await res.json();
-    setEvalResult(data.result);
-
-    // Record minimal privacy-safe telemetry (no raw URL or video title)
-    await fetch(`${API_BASE}/v1/events/batch`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-device-token": deviceToken },
-      body: JSON.stringify({
-        events: [
-          {
-            profile_id: activeProfile.id,
-            adapter_id: "child_web_player",
-            policy_version: policyVersion,
-            decision: data.result.decision,
-            reason_codes: data.result.reason_codes,
-            origin_label: data.result.origin_label,
-            occurred_at: new Date().toISOString(),
-          },
-        ],
-      }),
-    });
+    setDecision(data.result);
   }
 
-  async function handleAskParent(item: CatalogItem) {
+  async function askParent(item: CatalogItem) {
     if (!deviceToken || !activeProfile) return;
     const res = await fetch(`${API_BASE}/v1/approval-requests`, {
       method: "POST",
@@ -238,217 +183,132 @@ export default function App() {
         profile_id: activeProfile.id,
         dimension: "channel",
         resource_reference: item.channel_id,
-        minimal_context: `${activeProfile.display_name} asked for ${item.channel_name} (${item.topic})`,
+        minimal_context: `${activeProfile.display_name} wants to watch ${item.channel_name} (${item.title})`,
       }),
     });
-    if (res.ok) {
-      setStatusMsg("Request sent to your parent! Once approved, tap Refresh Policy.");
-    }
+    if (res.ok) notify("Sent to Parent! Approve it in the Parent Widget.");
   }
 
-  async function handleSwitchProfile(target: BoundProfile, pin?: string) {
+  async function switchKid(target: BoundProfile, enteredPin?: string) {
     if (!deviceId || !deviceToken) return;
     const res = await fetch(`${API_BASE}/v1/devices/${deviceId}/switch-profile`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-device-token": deviceToken },
-      body: JSON.stringify({ profile_id: target.profile_id, tamper_pin: pin }),
+      body: JSON.stringify({ profile_id: target.profile_id, tamper_pin: enteredPin }),
     });
-    const data = await res.json();
     if (res.status === 403) {
-      setPinPromptProfile(target);
-      setStatusMsg(data.error);
+      setPinTarget(target);
       return;
     }
-    if (!res.ok) {
-      setStatusMsg(data.error ?? "Switch failed");
-      return;
-    }
-    setPinPromptProfile(null);
-    setPinInput("");
-    setStatusMsg(null);
-    setSelectedVideo(null);
-    setEvalResult(null);
-    await syncPolicy(deviceId, deviceToken);
+    if (!res.ok) return notify("Incorrect PIN");
+    setPinTarget(null);
+    setPin("");
+    setSelected(null);
+    setDecision(null);
+    await sync(deviceId, deviceToken);
+    notify(`Switched to ${target.display_name}`);
   }
 
   if (!deviceId || !deviceToken) {
     return (
-      <div className="container" style={{ maxWidth: 460, marginTop: 60 }}>
-        <div className="card">
-          <div className="brand" style={{ marginBottom: 6 }}>CalmGuard Curated Child Player</div>
-          <p className="muted">
-            Calm, allowlist-first watching — no Shorts, no autoplay, no endless scrolling. Pair this device with a 6-digit code from the Parent Dashboard.
-          </p>
-          {statusMsg && <div className="notice">{statusMsg}</div>}
-          <form onSubmit={handlePair} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <input
-              placeholder="Device name (e.g. Living Room Tablet)"
-              value={deviceName}
-              onChange={(e) => setDeviceName(e.target.value)}
-              required
-            />
-            <input
-              placeholder="6-digit pairing code"
-              value={pairingCode}
-              onChange={(e) => setPairingCode(e.target.value)}
-              maxLength={6}
-              required
-            />
-            <button type="submit">Pair Child Device</button>
-          </form>
-          <div style={{ marginTop: 12 }}>
-            <button className="secondary" type="button" onClick={handleDemoPair}>
-              Connect Demo Shared Tablet
-            </button>
-          </div>
-        </div>
+      <div className="widget" style={{ maxWidth: 400, margin: "0 auto" }}>
+        <div className="brand" style={{ marginBottom: 4 }}>CalmGuard Kids</div>
+        <div className="sub" style={{ marginBottom: 14 }}>Calm watching with no Shorts or autoplay.</div>
+        {toast && <div className="toast">{toast}</div>}
+        <button className="btn" style={{ width: "100%", marginBottom: 12, padding: 12 }} onClick={handleDemo}>
+          Connect Demo Kids Tablet
+        </button>
+        <form onSubmit={handlePair} style={{ display: "flex", gap: 8 }}>
+          <input className="input" maxLength={6} placeholder="6-digit parent code" value={code} onChange={(e) => setCode(e.target.value)} required />
+          <button className="btn ghost" type="submit">Pair</button>
+        </form>
       </div>
     );
   }
 
   return (
-    <>
-      <header className="topbar">
-        <div className="row">
-          <span className="brand">CalmGuard Kids</span>
-          {activeProfile && (
-            <span className="pill">
-              {activeProfile.display_name} · Ages {activeProfile.age_band} · {activeProfile.access_mode.toUpperCase()} · Policy v{policyVersion}
-            </span>
+    <div className="widget">
+      <div className="w-header">
+        <div>
+          <div className="brand">CalmGuard Kids</div>
+          <div className="sub">{dailyLimit} min daily limit · Policy v{policyVersion}</div>
+        </div>
+        <button className="btn ghost" onClick={() => sync(deviceId, deviceToken).then(() => notify("Updated!"))}>
+          Refresh
+        </button>
+      </div>
+
+      {toast && <div className="toast">{toast}</div>}
+
+      <div className="kids-row">
+        {boundProfiles.map((bp) => (
+          <button
+            key={bp.profile_id}
+            className={`kid-pill ${bp.is_active ? "active" : ""}`}
+            onClick={() => switchKid(bp)}
+          >
+            {bp.display_name} ({bp.age_band})
+          </button>
+        ))}
+      </div>
+
+      {pinTarget && (
+        <div className="pin-box">
+          <input
+            className="input"
+            type="password"
+            placeholder={`Parent PIN for ${pinTarget.display_name} (1234)`}
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+          />
+          <button className="btn" onClick={() => switchKid(pinTarget, pin)}>Unlock</button>
+        </div>
+      )}
+
+      <div className="calm-bar">
+        <span>Calm Mode Active · No Shorts · No Autoplay</span>
+        <span>{activeProfile?.access_mode.toUpperCase()}</span>
+      </div>
+
+      {selected && decision && (
+        <div className="player-box">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <strong>{selected.title}</strong>
+            <button className="btn ghost" style={{ padding: "4px 9px", fontSize: 12 }} onClick={() => setSelected(null)}>
+              Close
+            </button>
+          </div>
+          {decision.decision === "allow" || decision.decision === "warn" ? (
+            <iframe
+              className="player-frame"
+              src={`https://www.youtube-nocookie.com/embed/${selected.youtube_embed_id}?rel=0&modestbranding=1&autoplay=0`}
+              title={selected.title}
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+              allow="encrypted-media; picture-in-picture"
+              allowFullScreen
+            />
+          ) : (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 13.5, marginBottom: 10 }}>{friendlyReason(decision.reason_codes)}</div>
+              {decision.decision === "hold_for_parent" && (
+                <button className="btn" onClick={() => askParent(selected)}>Ask Parent to Unlock</button>
+              )}
+            </div>
           )}
         </div>
-        <div className="row">
-          <span className="muted">
-            Session: {minutesUsed}/{dailyLimit} min (break every {breakInterval}m)
-          </span>
-          <button
-            className="secondary"
-            onClick={() => syncPolicy(deviceId, deviceToken).then(() => setStatusMsg("Signed policy synced."))}
-          >
-            Refresh Policy
+      )}
+
+      <div className="video-grid">
+        {VIDEOS.map((v) => (
+          <button className="vcard" key={v.id} onClick={() => openVideo(v)}>
+            <span className={`vcard-tag ${v.surface === "shorts" || v.channel_id === "UC_AI_SLOP_FARM" ? "warn" : ""}`}>
+              {v.topic}
+            </span>
+            <div className="vcard-title">{v.title}</div>
+            <div className="vcard-chan">{v.channel_name}</div>
           </button>
-          <button
-            className="secondary"
-            onClick={() => {
-              localStorage.removeItem("csdw_device_id");
-              localStorage.removeItem("csdw_device_token");
-              setDeviceId(null);
-              setDeviceToken(null);
-            }}
-          >
-            Unpair
-          </button>
-        </div>
-      </header>
-
-      <main className="container">
-        <div className="notice">
-          <strong>Protection Active (Visible, Never Secret):</strong> Shorts and autoplay are turned off. No streaks or rewards.
-        </div>
-
-        {statusMsg && <div className="notice">{statusMsg}</div>}
-
-        {boundProfiles.length > 1 && (
-          <div className="card">
-            <div className="row">
-              <strong>Shared Device — Switch Profile:</strong>
-              {boundProfiles.map((bp) => (
-                <button
-                  key={bp.profile_id}
-                  className={bp.is_active ? "" : "secondary"}
-                  onClick={() => handleSwitchProfile(bp)}
-                >
-                  {bp.display_name} ({bp.age_band})
-                </button>
-              ))}
-            </div>
-            {pinPromptProfile && (
-              <div className="row" style={{ marginTop: 12 }}>
-                <input
-                  type="password"
-                  placeholder={`Parent Tamper PIN for ${pinPromptProfile.display_name}`}
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                />
-                <button onClick={() => handleSwitchProfile(pinPromptProfile, pinInput)}>Unlock Profile</button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {selectedVideo && evalResult && (
-          <div className="card">
-            <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-              <strong>{selectedVideo.title}</strong>
-              <span
-                className={`pill ${
-                  evalResult.decision === "allow"
-                    ? ""
-                    : evalResult.decision === "block"
-                      ? "danger"
-                      : "warn"
-                }`}
-              >
-                {evalResult.decision.toUpperCase()} · {evalResult.origin_label}
-              </span>
-            </div>
-
-            {evalResult.decision === "allow" || evalResult.decision === "warn" ? (
-              <>
-                {evalResult.decision === "warn" && (
-                  <div className="notice">
-                    Label: This video is marked <strong>{evalResult.origin_label}</strong>.
-                  </div>
-                )}
-                <iframe
-                  className="player-frame"
-                  src={`https://www.youtube-nocookie.com/embed/${selectedVideo.youtube_embed_id}?rel=0&modestbranding=1&autoplay=0`}
-                  title={selectedVideo.title}
-                  sandbox="allow-scripts allow-same-origin allow-presentation"
-                  allow="encrypted-media; picture-in-picture"
-                  allowFullScreen
-                />
-              </>
-            ) : (
-              <div>
-                <p>
-                  This video is paused by your family safety policy (
-                  <code>{evalResult.reason_codes.join(", ")}</code>).
-                </p>
-                {evalResult.decision === "hold_for_parent" && (
-                  <button onClick={() => handleAskParent(selectedVideo)}>
-                    Ask Parent for Access
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        <h3>Explore Calm Videos</h3>
-        <div className="grid">
-          {CURATED_CATALOG.map((item) => (
-            <div className="video-card" key={item.id}>
-              <div>
-                <span className="pill">{item.topic}</span>
-                {item.disclosed_ai_origin && (
-                  <span className="pill warn" style={{ marginLeft: 6 }}>
-                    Disclosed AI
-                  </span>
-                )}
-                {item.surface === "shorts" && (
-                  <span className="pill danger" style={{ marginLeft: 6 }}>
-                    Shorts Surface
-                  </span>
-                )}
-                <h4 style={{ margin: "10px 0 4px" }}>{item.title}</h4>
-                <div className="muted">{item.channel_name}</div>
-              </div>
-              <button onClick={() => handleSelectVideo(item)}>Open in Calm Player</button>
-            </div>
-          ))}
-        </div>
-      </main>
-    </>
+        ))}
+      </div>
+    </div>
   );
 }
