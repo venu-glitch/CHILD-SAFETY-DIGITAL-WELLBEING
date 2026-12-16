@@ -1,0 +1,368 @@
+{
+  "schema_version": "2.0.0",
+  "description": "Golden cross-client policy evaluation vectors. TypeScript, Kotlin, and Swift evaluators MUST pass 100% of these cases in CI.",
+  "cases": [
+    {
+      "name": "mandatory_emergency_category_overrides_allowlist",
+      "policy": {
+        "age_band": "13-16",
+        "access_mode": "flexible",
+        "rules": [
+          {
+            "id": "r1",
+            "dimension": "domain",
+            "value": "example-bad.test",
+            "action": "allow",
+            "author_role": "owner",
+            "owner_override": true,
+            "enabled": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "chrome_extension",
+        "surface": "web_page",
+        "domain": "example-bad.test",
+        "safety_categories": ["malware_phishing"],
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["MANDATORY_SAFETY_CATEGORY"]
+      }
+    },
+    {
+      "name": "clock_tamper_backward_jump_fails_closed_in_strict",
+      "policy": {
+        "age_band": "4-7",
+        "access_mode": "strict",
+        "rules": [
+          {
+            "id": "r1",
+            "dimension": "channel",
+            "value": "UC_PBS_KIDS",
+            "action": "allow",
+            "author_role": "owner",
+            "owner_override": false,
+            "enabled": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "child_web_player",
+        "surface": "watch",
+        "channel_id": "UC_PBS_KIDS",
+        "now_utc": "2026-12-16T14:00:00.000Z",
+        "local_hour": 9,
+        "offline": true,
+        "clock_anchor": {
+          "last_server_time_utc": "2026-12-16T15:00:00.000Z",
+          "monotonic_elapsed_ms": 600000
+        }
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["CLOCK_TAMPER_SUSPECTED"],
+        "capability_warning": "stale_policy"
+      }
+    },
+    {
+      "name": "bedtime_schedule_blocks_watch",
+      "policy": {
+        "age_band": "8-12",
+        "access_mode": "guided",
+        "schedule": {
+          "timezone": "America/Toronto",
+          "bedtime_start_hour": 20,
+          "bedtime_end_hour": 7,
+          "daily_limit_minutes": 60,
+          "break_interval_minutes": 20
+        },
+        "rules": [
+          {
+            "id": "r1",
+            "dimension": "channel",
+            "value": "UC_SCIENCE",
+            "action": "allow",
+            "author_role": "owner",
+            "owner_override": false,
+            "enabled": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "watch",
+        "channel_id": "UC_SCIENCE",
+        "now_utc": "2026-12-16T21:30:00.000Z",
+        "local_hour": 21
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["SCHEDULE_BEDTIME_ACTIVE"]
+      }
+    },
+    {
+      "name": "daily_limit_reached_blocks",
+      "policy": {
+        "age_band": "8-12",
+        "access_mode": "guided",
+        "schedule": {
+          "timezone": "America/Toronto",
+          "bedtime_start_hour": 21,
+          "bedtime_end_hour": 7,
+          "daily_limit_minutes": 45,
+          "break_interval_minutes": 15
+        }
+      },
+      "input": {
+        "platform": "child_web_player",
+        "surface": "watch",
+        "channel_id": "UC_SCIENCE",
+        "now_utc": "2026-12-16T16:00:00.000Z",
+        "local_hour": 11,
+        "minutes_used_today": 45
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["DAILY_LIMIT_REACHED"]
+      }
+    },
+    {
+      "name": "coparent_conflict_strictest_wins_without_owner_override",
+      "policy": {
+        "age_band": "8-12",
+        "access_mode": "guided",
+        "rules": [
+          {
+            "id": "r_allow",
+            "dimension": "channel",
+            "value": "UC_GAMING",
+            "action": "allow",
+            "author_guardian_id": "g_owner",
+            "author_role": "owner",
+            "owner_override": false,
+            "enabled": true
+          },
+          {
+            "id": "r_block",
+            "dimension": "channel",
+            "value": "UC_GAMING",
+            "action": "hard_block",
+            "author_guardian_id": "g_coparent",
+            "author_role": "co_parent",
+            "owner_override": false,
+            "enabled": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "watch",
+        "channel_id": "UC_GAMING",
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["PARENT_HARD_BLOCK"]
+      }
+    },
+    {
+      "name": "owner_explicit_override_resolves_coparent_block",
+      "policy": {
+        "age_band": "8-12",
+        "access_mode": "guided",
+        "rules": [
+          {
+            "id": "r_block",
+            "dimension": "channel",
+            "value": "UC_MATH_GAMES",
+            "action": "hard_block",
+            "author_guardian_id": "g_coparent",
+            "author_role": "co_parent",
+            "owner_override": false,
+            "enabled": true
+          },
+          {
+            "id": "r_override",
+            "dimension": "channel",
+            "value": "UC_MATH_GAMES",
+            "action": "allow",
+            "author_guardian_id": "g_owner",
+            "author_role": "owner",
+            "owner_override": true,
+            "enabled": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "watch",
+        "channel_id": "UC_MATH_GAMES",
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "allow",
+        "reason_codes_include": ["PARENT_ALLOWLIST"]
+      }
+    },
+    {
+      "name": "shorts_surface_blocked_when_calm_mode_hides_shorts",
+      "policy": {
+        "age_band": "8-12",
+        "access_mode": "guided",
+        "calm_mode": {
+          "disable_autoplay": true,
+          "hide_shorts": true,
+          "disable_infinite_scroll": true,
+          "suppress_non_essential_notifications": true
+        }
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "shorts",
+        "channel_id": "UC_ANY",
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["CALM_MODE_SHORTS_DISABLED"]
+      }
+    },
+    {
+      "name": "tier1_disclosed_ai_held_for_parent_in_age_4_7",
+      "policy": {
+        "age_band": "4-7",
+        "access_mode": "strict",
+        "rules": [
+          {
+            "id": "r1",
+            "dimension": "channel",
+            "value": "UC_CARTOONS",
+            "action": "allow",
+            "author_role": "owner",
+            "owner_override": false,
+            "enabled": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "watch",
+        "channel_id": "UC_CARTOONS",
+        "disclosed_ai_origin": true,
+        "is_educational": false,
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "hold_for_parent",
+        "reason_codes_include": ["AI_ORIGIN_DISCLOSED"],
+        "origin_label": "disclosed_ai"
+      }
+    },
+    {
+      "name": "tier2_reputation_synthetic_spam_blocked_for_8_12",
+      "policy": {
+        "age_band": "8-12",
+        "access_mode": "guided",
+        "reputation_entries": [
+          {
+            "dimension": "channel",
+            "value": "UC_AI_SLOP_FARM",
+            "origin_label": "reputation_synthetic_spam",
+            "educational": false,
+            "safety_categories": []
+          }
+        ]
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "watch",
+        "channel_id": "UC_AI_SLOP_FARM",
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["AI_ORIGIN_SYNTHETIC_SPAM"],
+        "origin_label": "reputation_synthetic_spam"
+      }
+    },
+    {
+      "name": "strict_mode_unapproved_source_holds_online_and_blocks_offline",
+      "policy": {
+        "age_band": "4-7",
+        "access_mode": "strict",
+        "rules": []
+      },
+      "input": {
+        "platform": "child_web_player",
+        "surface": "watch",
+        "channel_id": "UC_UNKNOWN_CREATOR",
+        "offline": true,
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "block",
+        "reason_codes_include": ["STRICT_OFFLINE_FAIL_CLOSED"]
+      }
+    },
+    {
+      "name": "active_approval_grant_permits_educational_ai_exception",
+      "policy": {
+        "age_band": "4-7",
+        "access_mode": "strict",
+        "approval_grants": [
+          {
+            "id": "grant_1",
+            "dimension": "video",
+            "value": "VID_AI_SOLAR_SYSTEM",
+            "scope": "time_limited",
+            "expires_at": "2026-12-17T15:00:00.000Z",
+            "educational_exception": true
+          }
+        ]
+      },
+      "input": {
+        "platform": "child_web_player",
+        "surface": "watch",
+        "video_id": "VID_AI_SOLAR_SYSTEM",
+        "channel_id": "UC_UNKNOWN",
+        "disclosed_ai_origin": true,
+        "is_educational": true,
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "allow",
+        "reason_codes_include": ["PARENT_APPROVAL_GRANT"]
+      }
+    },
+    {
+      "name": "teen_flexible_mode_warns_on_disclosed_ai",
+      "policy": {
+        "age_band": "13-16",
+        "access_mode": "flexible"
+      },
+      "input": {
+        "platform": "youtube_web",
+        "surface": "watch",
+        "channel_id": "UC_TECH_DEMO",
+        "disclosed_ai_origin": true,
+        "now_utc": "2026-12-16T15:00:00.000Z",
+        "local_hour": 10
+      },
+      "expected": {
+        "decision": "warn",
+        "reason_codes_include": ["AI_ORIGIN_DISCLOSED"],
+        "origin_label": "disclosed_ai"
+      }
+    }
+  ]
+}

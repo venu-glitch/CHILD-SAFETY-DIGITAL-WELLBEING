@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>CalmGuard Extension</title>
+    <style>
+      body { font-family: system-ui, sans-serif; width: 290px; padding: 14px; margin: 0; color: #162433; }
+      h3 { margin: 0 0 8px; color: #1f5f5b; }
+      input { width: 100%; box-sizing: border-box; padding: 7px; margin-bottom: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+      button { width: 100%; padding: 8px; border: 0; border-radius: 6px; background: #1f5f5b; color: #fff; font-weight: 600; cursor: pointer; }
+      .status { font-size: 12px; color: #475569; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <h3>CalmGuard YouTube Adapter</h3>
+    <div id="pair-box">
+      <input id="apiBase" value="http://localhost:4000" placeholder="API URL" />
+      <input id="code" maxlength="6" placeholder="6-digit pairing code" />
+      <button id="pairBtn">Pair Browser</button>
+    </div>
+    <div id="status" class="status">Not paired yet.</div>
+    <script src="popup.js"></script>
+  </body>
+</html>

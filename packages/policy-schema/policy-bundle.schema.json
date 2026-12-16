@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://csdw.local/schemas/policy-bundle.v2.schema.json",
+  "title": "SignedPolicyBundle",
+  "description": "Canonical cross-client signed policy bundle schema shared by TypeScript, Kotlin, and Swift evaluators.",
+  "type": "object",
+  "required": ["payload", "compiled_hash", "signature_alg", "key_id", "signature_b64"],
+  "properties": {
+    "payload": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "policy_id",
+        "family_id",
+        "profile_id",
+        "version",
+        "issued_at",
+        "expires_at",
+        "server_time_utc",
+        "age_band",
+        "access_mode",
+        "blocked_categories",
+        "approved_topics",
+        "rules",
+        "schedule",
+        "calm_mode",
+        "ai_origin_policy",
+        "approval_grants",
+        "reputation_entries"
+      ],
+      "properties": {
+        "schema_version": { "const": "2.0.0" },
+        "policy_id": { "type": "string", "minLength": 1 },
+        "family_id": { "type": "string", "minLength": 1 },
+        "profile_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "issued_at": { "type": "string", "format": "date-time" },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "server_time_utc": { "type": "string", "format": "date-time" },
+        "age_band": { "enum": ["4-7", "8-12", "13-16"] },
+        "access_mode": { "enum": ["strict", "guided", "flexible"] }
+      }
+    },
+    "compiled_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
+    "signature_alg": { "const": "Ed25519" },
+    "key_id": { "type": "string", "minLength": 1 },
+    "signature_b64": { "type": "string", "minLength": 1 }
+  }
+}

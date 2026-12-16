@@ -1,0 +1,8 @@
+{
+  "name": "@csdw/test-fixtures",
+  "version": "2.0.0",
+  "type": "module",
+  "exports": {
+    "./policy-eval-cases.json": "./policy-eval-cases.json"
+  }
+}
