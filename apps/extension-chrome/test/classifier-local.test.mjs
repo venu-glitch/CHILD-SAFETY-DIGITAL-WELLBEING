@@ -83,5 +83,17 @@ describe("Kids Safe ALGO Chrome Extension v2.5 local engine", () => {
     expect(alts.length).toBe(3);
     expect(alts.some((a) => a.pillar === "movement" || a.pillar === "learning")).toBe(true);
     expect(alts.every((a) => Boolean(a.videoId && a.offlinePrompt))).toBe(true);
+
+    const pool = [
+      { videoId: "en1", title: "EN Vid", channel: "EnCh", pillar: "learning", lang: "en", minAge: 4 },
+      { videoId: "hi1", title: "HI Vid", channel: "Khan Academy India - Hindi", pillar: "learning", lang: "hi", minAge: 6 },
+      { videoId: "hi2", title: "Blocked HI", channel: "BadChannel", pillar: "learning", lang: "hi", minAge: 6 },
+    ];
+    const hiAlts = local.getPositiveAlternatives("9-12", ["learning"], 2, pool, {
+      languages: ["hi"],
+      blockedChannels: ["BadChannel"],
+    });
+    expect(hiAlts[0].videoId).toBe("hi1");
+    expect(hiAlts.some((a) => a.channel === "BadChannel")).toBe(false);
   });
 });

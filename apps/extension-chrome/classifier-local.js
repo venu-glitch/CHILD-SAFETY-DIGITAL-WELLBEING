@@ -345,17 +345,25 @@
     return classifyVideoLocal({ title: query, channel: "", ageBand, filterAiSlop });
   }
 
-  function getPositiveAlternatives(ageBand, learningGoals, limit, pool) {
+  function getPositiveAlternatives(ageBand, learningGoals, limit, pool, opts) {
     const rank = AGE_BAND_RANK[ageBand] || 2;
-    const maxAge = rank === 1 ? 4 : rank === 2 ? 8 : rank === 3 ? 12 : 16;
+    const maxAge = rank === 1 ? 4 : rank === 2 ? 8 : rank === 3 ? 12 : 17;
     const goals = Array.isArray(learningGoals) && learningGoals.length > 0 ? learningGoals : ["learning", "creativity"];
     const cap = limit || 3;
     const source = Array.isArray(pool) && pool.length > 0 ? pool : POSITIVE_ALTERNATIVES;
+    const langs = Array.isArray(opts?.languages) && opts.languages.length > 0 ? opts.languages : null;
+    const blockedChannels = Array.isArray(opts?.blockedChannels) ? opts.blockedChannels : [];
 
-    const eligible = source.filter((item) => (item.minAge ?? 0) <= maxAge + 1);
+    const eligible = source.filter((item) => {
+      if ((item.minAge ?? 0) > maxAge + 1) return false;
+      if (isChannelBlocked(item.channel, blockedChannels)) return false;
+      return true;
+    });
     const scored = eligible.map((item) => ({
       ...item,
-      score: goals.includes(item.pillar) ? 2 : 1,
+      score:
+        (goals.includes(item.pillar) ? 2 : 1) +
+        (langs && (item.lang === "any" || langs.includes(item.lang)) ? 3 : 0),
     }));
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, cap);

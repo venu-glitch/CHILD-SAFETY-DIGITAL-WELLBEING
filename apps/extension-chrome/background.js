@@ -1,14 +1,17 @@
 const DEFAULT_API_BASE = "http://localhost:4000";
 const CATALOG_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const CATALOG_SCHEMA_VERSION = "2.5.1";
 
-// 19 verified official YouTube public Atom feeds (zero API key, ~285 fresh videos)
+// 34 verified official YouTube public Atom feeds across EN, HI, ES, FR (~500+ fresh videos, zero API key)
 const CURATED_CHANNELS = [
+  // English (19 channels)
   { id: "UCLsooMJoIpl_7ux2jvdPB-Q", name: "Super Simple Songs", pillar: "learning", lang: "en", minAge: 0, badge: "Early Learner" },
   { id: "UCPlwvN0w4qFSP1FllALB92w", name: "Numberblocks", pillar: "learning", lang: "en", minAge: 0, badge: "Math Explorer" },
   { id: "UC5uIZ2KOZZeQDQo_Gsi_qbQ", name: "Cosmic Kids Yoga", pillar: "movement", lang: "en", minAge: 0, badge: "Active Mover" },
   { id: "UC5XMF3Inoi8R9nSI8ChOsdQ", name: "Art for Kids Hub", pillar: "creativity", lang: "en", minAge: 3, badge: "Creative Artist" },
   { id: "UCc_-hy0u9-oKlNdMKHBudcQ", name: "TheDadLab", pillar: "creativity", lang: "en", minAge: 3, badge: "Science Maker" },
   { id: "UC2YBT7HYqCbbvzu3kKZ3wnw", name: "GoNoodle", pillar: "movement", lang: "en", minAge: 3, badge: "Move & Groove" },
+  { id: "UCxlJ45KjG4XVcQ_hd8j227A", name: "Peekaboo Kidz", pillar: "learning", lang: "en", minAge: 4, badge: "Dr. Binocs" },
   { id: "UC7EFWpvc1wYuUwrtZ_BLi9A", name: "Kids Learning Tube", pillar: "learning", lang: "en", minAge: 4, badge: "Curious Mind" },
   { id: "UCXVCgDuD_QCkI7gTKU7-tpg", name: "Nat Geo Kids", pillar: "learning", lang: "en", minAge: 4, badge: "Nature Explorer" },
   { id: "UCfPyVJEBD7Di1YYjTdS2v8g", name: "Homeschool Pop", pillar: "learning", lang: "en", minAge: 4, badge: "Fun Facts" },
@@ -21,7 +24,24 @@ const CURATED_CHANNELS = [
   { id: "UCsXVk37bltHxD1rDPwtNM8Q", name: "Kurzgesagt", pillar: "learning", lang: "en", minAge: 9, badge: "Deep Science" },
   { id: "UCUHW94eEFW7hkUMVaZz4eDg", name: "minutephysics", pillar: "learning", lang: "en", minAge: 9, badge: "Physics Pro" },
   { id: "UC6107grRI4m0o2-emgoDnAA", name: "SmarterEveryDay", pillar: "learning", lang: "en", minAge: 9, badge: "Curious Engineer" },
+  // Hindi (6 verified channels)
+  { id: "UCbH4Ii9Htdqc-QgxoV3M0Qw", name: "ChuChuTV Hindi", pillar: "creativity", lang: "hi", minAge: 0, badge: "Kids HI" },
+  { id: "UCR_faRupOZjPVB0rAg4sxRQ", name: "Khan Academy India - Hindi", pillar: "learning", lang: "hi", minAge: 6, badge: "Science HI" },
+  { id: "UC3HS6gQ79jjn4xHxogw0HiA", name: "Magnet Brains", pillar: "learning", lang: "hi", minAge: 7, badge: "Study HI" },
+  { id: "UCLverqV6G5MER0YXM4LienQ", name: "Vigyan Recharge", pillar: "learning", lang: "hi", minAge: 8, badge: "Science HI" },
+  { id: "UCeVMnSShP_Iviwkknt83cww", name: "CodeWithHarry", pillar: "technology", lang: "hi", minAge: 10, badge: "Coding HI" },
+  { id: "UCBwmMxybNva6P_5VmxjzwqA", name: "Apna College", pillar: "technology", lang: "hi", minAge: 12, badge: "Tech HI" },
+  // Spanish (5 verified channels)
+  { id: "UCCZpm6436NiU__lcBAlEZmQ", name: "Smile and Learn - Español", pillar: "learning", lang: "es", minAge: 3, badge: "Kids ES" },
+  { id: "UCX16cLWl6dCjlZMgUBxgGkA", name: "CuriosaMente", pillar: "learning", lang: "es", minAge: 7, badge: "Science ES" },
+  { id: "UCbdSYaPD-lr1kW27UJuk8Pw", name: "QuantumFracture", pillar: "learning", lang: "es", minAge: 10, badge: "Physics ES" },
+  { id: "UCQX_MZRCaluNKxkywkLEgfA", name: "Date un Vlog", pillar: "learning", lang: "es", minAge: 11, badge: "Physics ES" },
+  { id: "UC3aj05GEEyzdOqYM5FLSFeg", name: "midulive", pillar: "technology", lang: "es", minAge: 12, badge: "Coding ES" },
+  // French (4 verified channels)
   { id: "UCENv8pH4LkzvuSV_qHIcslg", name: "C'est pas sorcier", pillar: "learning", lang: "fr", minAge: 6, badge: "Science FR" },
+  { id: "UCWnfDPdZw6A23UtuBpYBbAg", name: "Dr Nozman", pillar: "learning", lang: "fr", minAge: 8, badge: "Science FR" },
+  { id: "UCaNlbnghtwlsGF-KzAFThqA", name: "ScienceEtonnante", pillar: "learning", lang: "fr", minAge: 10, badge: "Science FR" },
+  { id: "UCj_iGliGCkLcHSZ8eqVNPDQ", name: "Grafikart.fr", pillar: "technology", lang: "fr", minAge: 12, badge: "Coding FR" },
 ];
 
 function todayKey() {
@@ -135,9 +155,15 @@ async function resolveChannelInput(rawInput) {
 let catalogFetchInFlight = null;
 
 async function fetchLiveCatalog(force = false) {
-  const st = await chrome.storage.local.get(["liveCatalog", "liveCatalogUpdatedMs", "localSettings"]);
+  const st = await chrome.storage.local.get([
+    "liveCatalog",
+    "liveCatalogUpdatedMs",
+    "liveCatalogVersion",
+    "localSettings",
+  ]);
   if (
     !force &&
+    st.liveCatalogVersion === CATALOG_SCHEMA_VERSION &&
     Array.isArray(st.liveCatalog) &&
     st.liveCatalog.length >= 40 &&
     Date.now() - (st.liveCatalogUpdatedMs || 0) < CATALOG_TTL_MS
@@ -153,7 +179,7 @@ async function fetchLiveCatalog(force = false) {
       id: c.id,
       name: c.name,
       pillar: c.pillar || "learning",
-      lang: c.lang || "en",
+      lang: "any",
       minAge: 0,
       badge: "Parent Pick",
     })),
@@ -191,6 +217,7 @@ async function fetchLiveCatalog(force = false) {
       await chrome.storage.local.set({
         liveCatalog: interleaved,
         liveCatalogUpdatedMs: Date.now(),
+        liveCatalogVersion: CATALOG_SCHEMA_VERSION,
       });
     }
     return interleaved.length > 0 ? interleaved : st.liveCatalog || [];
@@ -297,7 +324,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("ksa-sync", { periodInMinutes: 1 });
   chrome.alarms.create("ksa-catalog", { periodInMinutes: 360 });
   updateBadge();
-  fetchLiveCatalog(false);
+  fetchLiveCatalog(true);
 });
 
 chrome.runtime.onStartup.addListener(() => {
@@ -337,7 +364,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         const settings = st.localSettings || {};
         const existing = Array.isArray(settings.customChannels) ? settings.customChannels : [];
         if (!existing.some((x) => x.id === ch.id)) {
-          existing.unshift({ id: ch.id, name: ch.name, pillar: msg.pillar || "learning", lang: "en" });
+          existing.unshift({ id: ch.id, name: ch.name, pillar: msg.pillar || "learning", lang: "any" });
         }
         await chrome.storage.local.set({ localSettings: { ...settings, customChannels: existing } });
         const catalog = await fetchLiveCatalog(true);

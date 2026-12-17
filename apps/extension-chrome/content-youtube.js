@@ -63,6 +63,7 @@
   let lastCheckedSearchUrl = "";
   let unlockedUrls = new Set();
   let bedtimeOverriddenToday = "";
+  let dailyLimitOverriddenToday = "";
   let scanScheduled = false;
 
   function todayKey() {
@@ -102,7 +103,7 @@
     const source = liveCatalog.length > 0 ? liveCatalog : local.POSITIVE_ALTERNATIVES;
     const filtered = source.filter((item) => {
       if ((item.minAge ?? 0) > maxAge) return false;
-      if (item.lang && !langs.includes(item.lang)) return false;
+      if (item.lang && item.lang !== "any" && !langs.includes(item.lang)) return false;
       if (pillarFilter !== "all" && item.pillar !== pillarFilter) return false;
       const verdict = local.classifyVideoLocal({
         title: item.title,
@@ -227,8 +228,9 @@
     const remaining = Math.max(0, (currentSettings.dailyLimitMinutes || 45) - Math.floor(usageToday.minutes || 0));
     const goals = currentSettings.learningGoals || ["learning", "creativity"];
     const langs = currentSettings.languages || ["en"];
+    const totalAllEligible = getEligibleLiveVideos("all").length;
     const eligible = getEligibleLiveVideos();
-    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${langs.join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}|${activeHomePillar}|${homeVisibleCount}|${shuffleOffset}|${eligible.length}`;
+    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${langs.join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}|${activeHomePillar}|${homeVisibleCount}|${shuffleOffset}|${eligible.length}|${totalAllEligible}`;
 
     if (existing && existing.dataset.ksaSig === sig) {
       return;
@@ -247,7 +249,7 @@
       "margin:14px 24px 20px;padding:18px 20px;border-radius:18px;background:linear-gradient(135deg,#eef9f3 0%,#f8fcfa 100%);border:1px solid #cce6d8;font-family:system-ui,-apple-system,sans-serif;";
 
     const pillarButtons = [
-      { id: "all", label: `All Safe Videos (${eligible.length})` },
+      { id: "all", label: `All Safe Videos (${totalAllEligible})` },
       ...local.POSITIVE_PILLARS.map((p) => ({ id: p.id, label: p.label })),
     ]
       .map((p) => {
@@ -297,7 +299,16 @@
         ${pillarButtons}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;">
-        ${cardsHtml}
+        ${
+          cardsHtml ||
+          `<div style="grid-column:1/-1;padding:20px;border-radius:14px;background:#ffffff;border:1px dashed #9bd6ba;text-align:center;color:#4e6b5c;font-size:13px;">
+            No videos in this category for the selected language yet.
+            <div style="margin-top:10px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="ksa-reset-pillar-btn" style="padding:7px 14px;border-radius:999px;border:0;background:#0f7a53;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">Show All Safe Videos</button>
+              <button type="button" id="ksa-refresh-empty-btn" style="padding:7px 14px;border-radius:999px;border:1px solid #cde0d6;background:#fff;color:#143026;font-weight:700;font-size:12px;cursor:pointer;">Refresh Feeds Now</button>
+            </div>
+          </div>`
+        }
       </div>
       ${
         remainingMore > 0
@@ -327,7 +338,7 @@
       scheduleScan();
     });
 
-    bar.querySelector("#ksa-refresh-btn")?.addEventListener("click", () => {
+    const triggerRefresh = () => {
       chrome.runtime.sendMessage({ type: "FETCH_LIVE_CATALOG", force: true }, (res) => {
         void chrome.runtime.lastError;
         if (res?.catalog?.length) {
@@ -335,6 +346,14 @@
           scheduleScan();
         }
       });
+    };
+
+    bar.querySelector("#ksa-refresh-btn")?.addEventListener("click", triggerRefresh);
+    bar.querySelector("#ksa-refresh-empty-btn")?.addEventListener("click", triggerRefresh);
+    bar.querySelector("#ksa-reset-pillar-btn")?.addEventListener("click", () => {
+      activeHomePillar = "all";
+      homeVisibleCount = 24;
+      scheduleScan();
     });
   }
 
@@ -475,7 +494,10 @@
 
     const verdict = local.checkSearchQueryLocal(q, currentSettings.ageBand, currentSettings.filterAiSlop);
     if (verdict.severity === "block" || verdict.severity === "age_restricted") {
-      const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3, liveCatalog);
+      const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3, liveCatalog, {
+        languages: currentSettings.languages,
+        blockedChannels: currentSettings.blockedChannels,
+      });
       chrome.runtime.sendMessage(
         {
           type: "INCREMENT_BLOCKED",
@@ -585,7 +607,10 @@
     });
 
     if (verdict.severity === "block" || verdict.severity === "age_restricted") {
-      const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3, liveCatalog);
+      const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3, liveCatalog, {
+        languages: currentSettings.languages,
+        blockedChannels: currentSettings.blockedChannels,
+      });
       chrome.runtime.sendMessage(
         {
           type: "INCREMENT_BLOCKED",
@@ -612,6 +637,12 @@
       document.getElementById("ksa-positive-bar")?.remove();
       document.getElementById("ksa-safe-sidebar")?.remove();
       document.getElementById("ksa-channel-actions")?.remove();
+      document.getElementById("ksa-page-filter-badge")?.remove();
+      hideElements(SHORTS_SELECTORS, false);
+      hideElements(["#comments", "ytd-comments", "ytm-comment-section-header-renderer"], false);
+      hideElements(END_SCREEN_SELECTORS, false);
+      const related = document.querySelector("#secondary #related, ytd-watch-next-secondary-results-renderer");
+      if (related) related.style.display = "";
       return;
     }
 
@@ -643,12 +674,19 @@
     }
 
     // 3. Daily time limit reached
-    if (currentSettings.dailyLimitMinutes > 0 && usageToday.minutes >= currentSettings.dailyLimitMinutes) {
+    if (
+      dailyLimitOverriddenToday !== todayKey() &&
+      currentSettings.dailyLimitMinutes > 0 &&
+      usageToday.minutes >= currentSettings.dailyLimitMinutes
+    ) {
       showFriendlyOverlay({
         title: "Screen Time Complete for Today!",
         detail: `Great job today, ${currentSettings.childName}! You used your ${currentSettings.dailyLimitMinutes}-minute daily YouTube time.`,
         offlinePrompt: "Try building, drawing, reading, or playing outside until tomorrow!",
         allowPinUnlock: true,
+        onPinUnlock: () => {
+          dailyLimitOverriddenToday = todayKey();
+        },
       });
       return;
     }
@@ -657,18 +695,19 @@
     if (guardSearchPage()) return;
 
     // 5. Shorts blocking
-    if (currentSettings.hideShorts) {
-      hideElements(SHORTS_SELECTORS, true);
-      if (window.location.pathname.startsWith("/shorts/")) {
-        const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3, liveCatalog);
-        showFriendlyOverlay({
-          title: "Shorts Are Paused in Calm Mode",
-          detail: "Short-form endless feeds are turned off so viewing stays calm. Try one of these instead:",
-          alternatives: alts,
-          offlinePrompt: alts[0]?.offlinePrompt || "",
-        });
-        return;
-      }
+    hideElements(SHORTS_SELECTORS, Boolean(currentSettings.hideShorts));
+    if (currentSettings.hideShorts && window.location.pathname.startsWith("/shorts/")) {
+      const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3, liveCatalog, {
+        languages: currentSettings.languages,
+        blockedChannels: currentSettings.blockedChannels,
+      });
+      showFriendlyOverlay({
+        title: "Shorts Are Paused in Calm Mode",
+        detail: "Short-form endless feeds are turned off so viewing stays calm. Try one of these instead:",
+        alternatives: alts,
+        offlinePrompt: alts[0]?.offlinePrompt || "",
+      });
+      return;
     }
 
     // 6. Disable autoplay, hide comments & end-screen rabbit holes
@@ -697,15 +736,15 @@
   }
 
   function loadAndApply() {
-    chrome.storage.local.get(["localSettings", "devicePaused", "usageToday", "liveCatalog"], (data) => {
+    chrome.storage.local.get(["localSettings", "devicePaused", "usageToday", "liveCatalog", "liveCatalogVersion"], (data) => {
       currentSettings = { ...DEFAULT_SETTINGS, ...(data.localSettings || {}) };
       remotePaused = Boolean(data.devicePaused);
       const u = data.usageToday;
       usageToday = u && u.date === todayKey() ? u : { date: todayKey(), minutes: 0 };
-      if (Array.isArray(data.liveCatalog) && data.liveCatalog.length > 0) {
+      if (Array.isArray(data.liveCatalog) && data.liveCatalog.length > 0 && data.liveCatalogVersion === "2.5.1") {
         liveCatalog = data.liveCatalog;
       } else {
-        chrome.runtime.sendMessage({ type: "FETCH_LIVE_CATALOG" }, (res) => {
+        chrome.runtime.sendMessage({ type: "FETCH_LIVE_CATALOG", force: true }, (res) => {
           void chrome.runtime.lastError;
           if (res?.catalog?.length) {
             liveCatalog = res.catalog;
