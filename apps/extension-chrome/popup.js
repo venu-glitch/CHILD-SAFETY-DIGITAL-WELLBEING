@@ -48,6 +48,23 @@
       childProfiles: profiles,
       activeChildProfileId: activeProfileId,
     });
+    // Push settings directly to all open YouTube tabs so the page updates instantaneously (<20ms) even while popup is focused
+    try {
+      const tabs = await chrome.tabs.query({ url: ["https://www.youtube.com/*", "https://m.youtube.com/*"] });
+      for (const tab of tabs) {
+        if (tab.id) {
+          chrome.tabs.sendMessage(tab.id, { type: "KSA_SETTINGS_UPDATED", settings }).catch(() => {});
+        }
+      }
+    } catch {
+      // storage.onChanged still serves as fallback
+    }
+    // Ensure the background worker prioritizes any newly selected language immediately
+    if (Array.isArray(settings.languages) && settings.languages.length > 0) {
+      chrome.runtime
+        .sendMessage({ type: "FETCH_LIVE_CATALOG", force: false, priorityLanguages: settings.languages })
+        .catch(() => {});
+    }
     render();
   }
 

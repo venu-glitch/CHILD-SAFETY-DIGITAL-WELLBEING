@@ -1,6 +1,6 @@
 const DEFAULT_API_BASE = "http://localhost:4000";
 const CATALOG_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const CATALOG_SCHEMA_VERSION = "2.6.1";
+const CATALOG_SCHEMA_VERSION = "2.6.2";
 
 // 67 verified official YouTube public Atom feeds across 10 languages & global regions with minAge/maxAge windows
 const CURATED_CHANNELS = [
@@ -196,26 +196,77 @@ async function resolveChannelInput(rawInput) {
 
 let catalogFetchInFlight = null;
 
-async function fetchLiveCatalog(force = false) {
+async function notifyYouTubeTabs(payload) {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["https://www.youtube.com/*", "https://m.youtube.com/*"] });
+    for (const tab of tabs) {
+      if (tab.id) {
+        chrome.tabs.sendMessage(tab.id, payload).catch(() => {});
+      }
+    }
+  } catch {
+    // ignore if tabs query unavailable
+  }
+}
+
+function mergeInterleaved(perChannel, fallbackExisting) {
+  const interleaved = [];
+  const seen = new Set();
+  const maxLen = perChannel.reduce((m, arr) => Math.max(m, arr.length), 0);
+  for (let i = 0; i < maxLen; i++) {
+    for (const list of perChannel) {
+      const item = list[i];
+      if (item && !seen.has(item.videoId)) {
+        seen.add(item.videoId);
+        interleaved.push(item);
+      }
+    }
+  }
+  if (Array.isArray(fallbackExisting)) {
+    for (const item of fallbackExisting) {
+      if (item && item.videoId && !seen.has(item.videoId)) {
+        seen.add(item.videoId);
+        interleaved.push(item);
+      }
+    }
+  }
+  return interleaved;
+}
+
+async function fetchLiveCatalog(force = false, priorityLanguages = null) {
   const st = await chrome.storage.local.get([
     "liveCatalog",
     "liveCatalogUpdatedMs",
     "liveCatalogVersion",
     "localSettings",
   ]);
+  const existingCatalog = Array.isArray(st.liveCatalog) ? st.liveCatalog : [];
+  const wantedLangs =
+    Array.isArray(priorityLanguages) && priorityLanguages.length > 0
+      ? priorityLanguages
+      : Array.isArray(st.localSettings?.languages) && st.localSettings.languages.length > 0
+        ? st.localSettings.languages
+        : ["en"];
+
+  const hasWantedLang = wantedLangs.every(
+    (l) => existingCatalog.some((v) => v.lang === l) || !CURATED_CHANNELS.some((c) => c.lang === l)
+  );
+
   if (
     !force &&
     st.liveCatalogVersion === CATALOG_SCHEMA_VERSION &&
-    Array.isArray(st.liveCatalog) &&
-    st.liveCatalog.length >= 40 &&
+    existingCatalog.length >= 40 &&
+    hasWantedLang &&
     Date.now() - (st.liveCatalogUpdatedMs || 0) < CATALOG_TTL_MS
   ) {
-    return st.liveCatalog;
+    return existingCatalog;
   }
 
   if (catalogFetchInFlight) return catalogFetchInFlight;
 
   const customChannels = Array.isArray(st.localSettings?.customChannels) ? st.localSettings.customChannels : [];
+  const priorityCurated = CURATED_CHANNELS.filter((c) => wantedLangs.includes(c.lang));
+  const otherCurated = CURATED_CHANNELS.filter((c) => !wantedLangs.includes(c.lang));
   const allChannels = [
     ...customChannels.map((c) => ({
       id: c.id,
@@ -223,14 +274,16 @@ async function fetchLiveCatalog(force = false) {
       pillar: c.pillar || "learning",
       lang: "any",
       minAge: 0,
+      maxAge: 17,
       badge: "Parent Pick",
     })),
-    ...CURATED_CHANNELS,
+    ...priorityCurated,
+    ...otherCurated,
   ];
 
   catalogFetchInFlight = (async () => {
     const fetchOne = async (ch) => {
-      const delays = [350, 800];
+      const delays = [300, 700];
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`);
@@ -251,7 +304,11 @@ async function fetchLiveCatalog(force = false) {
 
     const perChannel = [];
     const BATCH_SIZE = 6;
+    let batchNum = 0;
+    const totalBatches = Math.ceil(allChannels.length / BATCH_SIZE);
+
     for (let i = 0; i < allChannels.length; i += BATCH_SIZE) {
+      batchNum++;
       const batch = allChannels.slice(i, i + BATCH_SIZE);
       const settled = await Promise.allSettled(batch.map(fetchOne));
       for (const r of settled) {
@@ -259,32 +316,36 @@ async function fetchLiveCatalog(force = false) {
           perChannel.push(r.value);
         }
       }
-      if (i + BATCH_SIZE < allChannels.length) {
-        await new Promise((r) => setTimeout(r, 150));
-      }
-    }
 
-    const interleaved = [];
-    const seen = new Set();
-    const maxLen = perChannel.reduce((m, arr) => Math.max(m, arr.length), 0);
-    for (let i = 0; i < maxLen; i++) {
-      for (const list of perChannel) {
-        const item = list[i];
-        if (item && !seen.has(item.videoId)) {
-          seen.add(item.videoId);
-          interleaved.push(item);
+      // Progressive streaming save: publish immediately after batch 1 (~400ms), every 2 batches, and final batch
+      const isFinal = batchNum === totalBatches;
+      if (perChannel.length > 0 && (batchNum === 1 || batchNum % 2 === 0 || isFinal)) {
+        const merged = mergeInterleaved(perChannel, isFinal ? [] : existingCatalog);
+        if (merged.length > 0) {
+          await chrome.storage.local.set({
+            liveCatalog: merged,
+            liveCatalogUpdatedMs: Date.now(),
+            liveCatalogVersion: isFinal ? CATALOG_SCHEMA_VERSION : st.liveCatalogVersion || CATALOG_SCHEMA_VERSION,
+          });
+          notifyYouTubeTabs({ type: "KSA_CATALOG_UPDATED", catalog: merged, streaming: !isFinal });
         }
       }
+
+      if (!isFinal) {
+        await new Promise((r) => setTimeout(r, 120));
+      }
     }
 
-    if (interleaved.length > 0) {
+    const finalList = mergeInterleaved(perChannel, []);
+    if (finalList.length > 0) {
       await chrome.storage.local.set({
-        liveCatalog: interleaved,
+        liveCatalog: finalList,
         liveCatalogUpdatedMs: Date.now(),
         liveCatalogVersion: CATALOG_SCHEMA_VERSION,
       });
+      notifyYouTubeTabs({ type: "KSA_CATALOG_UPDATED", catalog: finalList, streaming: false });
     }
-    return interleaved.length > 0 ? interleaved : st.liveCatalog || [];
+    return finalList.length > 0 ? finalList : existingCatalog;
   })();
 
   try {
@@ -417,7 +478,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === "FETCH_LIVE_CATALOG") {
-    fetchLiveCatalog(Boolean(msg.force)).then((catalog) => sendResponse({ ok: true, count: catalog.length, catalog }));
+    fetchLiveCatalog(Boolean(msg.force), msg.priorityLanguages).then((catalog) =>
+      sendResponse({ ok: true, count: catalog.length, catalog })
+    );
     return true;
   }
 

@@ -433,26 +433,32 @@
     const blockedChannels = Array.isArray(opts.blockedChannels) ? opts.blockedChannels : [];
     const shuffleOffset = Number(opts.shuffleOffset || 0);
 
-    const source = Array.isArray(catalog) && catalog.length > 0 ? catalog : POSITIVE_ALTERNATIVES;
-    const filtered = source.filter((item) => {
-      const itemMin = item.minAge ?? 0;
-      const itemMax = item.maxAge ?? 17;
-      if (itemMin > bandMax || itemMax < bandMin) return false;
-      if (langs && item.lang && item.lang !== "any" && !langs.includes(item.lang)) return false;
-      if (pillarFilter !== "all" && item.pillar !== pillarFilter) return false;
-      if (goalsOnly && !goals.includes(item.pillar)) return false;
-      if (q && !`${item.title} ${item.channel} ${item.skillBadge || ""} ${item.pillar || ""}`.toLowerCase().includes(q)) {
-        return false;
-      }
-      const verdict = classifyVideoLocal({
-        title: item.title,
-        channel: item.channel,
-        ageBand,
-        filterAiSlop,
-        blockedChannels,
+    const rawCatalog = Array.isArray(catalog) && catalog.length > 0 ? catalog : POSITIVE_ALTERNATIVES;
+    const runFilter = (list) =>
+      list.filter((item) => {
+        const itemMin = item.minAge ?? 0;
+        const itemMax = item.maxAge ?? 17;
+        if (itemMin > bandMax || itemMax < bandMin) return false;
+        if (langs && item.lang && item.lang !== "any" && !langs.includes(item.lang)) return false;
+        if (pillarFilter !== "all" && item.pillar !== pillarFilter) return false;
+        if (goalsOnly && !goals.includes(item.pillar)) return false;
+        if (q && !`${item.title} ${item.channel} ${item.skillBadge || ""} ${item.pillar || ""}`.toLowerCase().includes(q)) {
+          return false;
+        }
+        const verdict = classifyVideoLocal({
+          title: item.title,
+          channel: item.channel,
+          ageBand,
+          filterAiSlop,
+          blockedChannels,
+        });
+        return verdict.severity === "safe" || verdict.severity === "caution";
       });
-      return verdict.severity === "safe" || verdict.severity === "caution";
-    });
+
+    let filtered = runFilter(rawCatalog);
+    if (filtered.length === 0 && opts.fallbackToStarter && rawCatalog !== POSITIVE_ALTERNATIVES) {
+      filtered = runFilter(POSITIVE_ALTERNATIVES);
+    }
 
     let ordered;
     if (sort === "newest") {

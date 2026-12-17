@@ -55,6 +55,8 @@
   let remotePaused = false;
   let usageToday = { date: todayKey(), minutes: 0 };
   let liveCatalog = [];
+  let catalogStreaming = false;
+  let catalogRefreshRequested = false;
   let activeHomePillar = "all";
   let activeHomeLang = "selected";
   let activeHomeSort = "goals";
@@ -120,6 +122,7 @@
       filterAiSlop: currentSettings.filterAiSlop,
       blockedChannels: currentSettings.blockedChannels,
       shuffleOffset,
+      fallbackToStarter: true,
     });
   }
 
@@ -227,7 +230,8 @@
     const allEligible = getEligibleLiveVideos("all", false);
     const totalAllEligible = allEligible.length;
     const eligible = !activeGoalsOnly && activeHomePillar === "all" ? allEligible : getEligibleLiveVideos();
-    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${langs.join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}|${activeHomePillar}|${activeGoalsOnly}|${activeHomeLang}|${activeHomeSort}|${activeHomeQuery}|${homeVisibleCount}|${shuffleOffset}|${eligible.length}|${totalAllEligible}`;
+    const topIds = eligible.slice(0, 3).map((v) => v.videoId).join(",");
+    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${langs.join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}|${activeHomePillar}|${activeGoalsOnly}|${activeHomeLang}|${activeHomeSort}|${activeHomeQuery}|${homeVisibleCount}|${shuffleOffset}|${eligible.length}|${totalAllEligible}|${liveCatalog.length}|${catalogStreaming}|${topIds}`;
 
     if (existing && existing.dataset.ksaSig === sig) {
       return;
@@ -289,7 +293,7 @@
         return `
           <a href="${href}" style="display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;border-radius:14px;border:1px solid ${isGoal ? "#9bd6ba" : "#d7e7df"};background:#ffffff;color:#143026;text-decoration:none;box-shadow:0 2px 8px rgba(20,48,38,0.05);">
             <div>
-              ${thumb ? `<div style="position:relative;aspect-ratio:16/9;background:#e6f6ee;overflow:hidden;"><img src="${thumb}" loading="lazy" alt="${escapeHtml(it.title)}" style="width:100%;height:100%;object-fit:cover;display:block;" /><span style="position:absolute;top:8px;left:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(15,122,83,0.92);color:#ffffff;">${escapeHtml(it.skillBadge || "Safe Pick")}</span></div>` : ""}
+              ${thumb ? `<div style="position:relative;aspect-ratio:16/9;background:#e6f6ee;overflow:hidden;"><img src="${thumb}" loading="lazy" alt="${escapeHtml(it.title)}" style="width:100%;height:100%;object-fit:cover;display:block;" /><span style="position:absolute;top:8px;left:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(15,122,83,0.92);color:#ffffff;">${escapeHtml(it.skillBadge || "Safe Pick")}</span>${isGoal ? `<span style="position:absolute;top:8px;right:8px;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:#fef3c7;color:#92400e;">★ Goal</span>` : ""}</div>` : ""}
               <div style="padding:10px 12px 12px;">
                 <div style="font-weight:700;font-size:13px;line-height:1.35;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(it.title)}</div>
                 <div style="font-size:12px;color:#527061;">${escapeHtml(it.channel)}</div>
@@ -308,6 +312,7 @@
           <span style="font-size:15px;font-weight:800;color:#0f7a53;">Kids Safe ALGO</span>
           <span style="font-size:13px;color:#4e6b5c;">${escapeHtml(currentSettings.childName)} · Ages ${escapeHtml(currentSettings.ageBand)}</span>
           <span id="ksa-time-pill" style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#ffffff;border:1px solid #cce6d8;color:#0f5f42;">${escapeHtml(limitLabel)}</span>
+          ${catalogStreaming ? `<span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#fef3c7;color:#92400e;">Syncing fresh feeds…</span>` : ""}
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <input type="text" id="ksa-quick-filter" value="${escapeHtml(activeHomeQuery)}" placeholder="Filter: chess, coding, space..." style="padding:6px 11px;border-radius:999px;border:1px solid #cde0d6;background:#ffffff;color:#143026;font-size:12px;width:185px;outline:none;" />
@@ -797,26 +802,57 @@
     });
   }
 
-  function loadAndApply() {
+  function loadAndApply(immediate = false) {
     chrome.storage.local.get(["localSettings", "devicePaused", "usageToday", "liveCatalog", "liveCatalogVersion"], (data) => {
       currentSettings = { ...DEFAULT_SETTINGS, ...(data.localSettings || {}) };
       remotePaused = Boolean(data.devicePaused);
       const u = data.usageToday;
       usageToday = u && u.date === todayKey() ? u : { date: todayKey(), minutes: 0 };
-      if (Array.isArray(data.liveCatalog) && data.liveCatalog.length > 0 && data.liveCatalogVersion === "2.6.1") {
+      if (Array.isArray(data.liveCatalog) && data.liveCatalog.length > 0) {
         liveCatalog = data.liveCatalog;
-      } else {
-        chrome.runtime.sendMessage({ type: "FETCH_LIVE_CATALOG", force: true }, (res) => {
-          void chrome.runtime.lastError;
-          if (res?.catalog?.length) {
-            liveCatalog = res.catalog;
-            scheduleScan();
-          }
-        });
       }
-      scheduleScan();
+      if ((data.liveCatalogVersion !== "2.6.2" || liveCatalog.length === 0) && !catalogRefreshRequested) {
+        catalogRefreshRequested = true;
+        catalogStreaming = true;
+        chrome.runtime.sendMessage(
+          { type: "FETCH_LIVE_CATALOG", force: true, priorityLanguages: currentSettings.languages },
+          (res) => {
+            void chrome.runtime.lastError;
+            catalogRefreshRequested = false;
+            catalogStreaming = false;
+            if (res?.catalog?.length) {
+              liveCatalog = res.catalog;
+            }
+            applyProtection();
+          }
+        );
+      }
+      if (immediate) {
+        applyProtection();
+      } else {
+        scheduleScan();
+      }
     });
   }
+
+  // Instant direct updates from Popup or Background (bypasses requestAnimationFrame throttling while popup is open)
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "KSA_SETTINGS_UPDATED" && msg.settings) {
+      currentSettings = { ...DEFAULT_SETTINGS, ...msg.settings };
+      activeHomeLang = "selected";
+      activeHomePillar = "all";
+      activeGoalsOnly = false;
+      homeVisibleCount = 24;
+      lastCheckedWatchUrl = "";
+      lastCheckedSearchUrl = "";
+      applyProtection();
+    } else if (msg.type === "KSA_CATALOG_UPDATED" && Array.isArray(msg.catalog)) {
+      liveCatalog = msg.catalog;
+      catalogStreaming = Boolean(msg.streaming);
+      applyProtection();
+    }
+  });
 
   setInterval(() => {
     if (!currentSettings.enabled || currentSettings.paused || remotePaused) return;
@@ -844,7 +880,7 @@
     if (changes.localSettings || changes.devicePaused || changes.usageToday || changes.liveCatalog) {
       lastCheckedWatchUrl = "";
       lastCheckedSearchUrl = "";
-      loadAndApply();
+      loadAndApply(true);
     }
   });
 
