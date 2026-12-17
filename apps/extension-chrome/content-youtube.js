@@ -9,7 +9,7 @@
     'ytd-guide-entry-renderer a[href^="/shorts"]',
     'ytd-mini-guide-entry-renderer a[href^="/shorts"]',
     "ytm-reel-shelf-renderer",
-    "grid-shelf-view-model",
+    'grid-shelf-view-model:has(a[href^="/shorts"])',
   ];
 
   const CARD_SELECTORS = [
@@ -148,24 +148,30 @@
       return;
     }
 
+    // Hide YouTube's blank "Try searching to get started" nudge when Watch History is off
+    document.querySelectorAll("ytd-feed-nudge-renderer").forEach((el) => {
+      el.style.display = "none";
+    });
+
     const remaining = Math.max(0, (currentSettings.dailyLimitMinutes || 45) - Math.floor(usageToday.minutes || 0));
     const goals = currentSettings.learningGoals || ["learning", "creativity"];
+    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}`;
 
-    if (existing) {
-      const timeEl = existing.querySelector("#ksa-time-pill");
-      if (timeEl) timeEl.textContent = `${remaining}m left today`;
+    if (existing && existing.dataset.ksaSig === sig) {
       return;
     }
 
     const host =
       document.querySelector("ytd-browse[page-subtype='home'] #primary") ||
-      document.querySelector("#contents.ytd-rich-grid-renderer")?.parentElement;
+      document.querySelector("#contents.ytd-rich-grid-renderer")?.parentElement ||
+      document.querySelector("ytd-browse[page-subtype='home']");
     if (!host) return;
 
-    const bar = document.createElement("div");
+    const bar = existing || document.createElement("div");
     bar.id = "ksa-positive-bar";
+    bar.dataset.ksaSig = sig;
     bar.style.cssText =
-      "margin:12px 24px 8px;padding:14px 18px;border-radius:16px;background:linear-gradient(135deg,#eef9f3 0%,#f7fcfa 100%);border:1px solid #cce6d8;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;";
+      "margin:14px 24px 16px;padding:18px 20px;border-radius:18px;background:linear-gradient(135deg,#eef9f3 0%,#f8fcfa 100%);border:1px solid #cce6d8;font-family:system-ui,-apple-system,sans-serif;";
 
     const pills = local.POSITIVE_PILLARS.map((p) => {
       const active = goals.includes(p.id);
@@ -173,17 +179,47 @@
       return `<a href="${href}" style="display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;border:1px solid ${active ? "#0f7a53" : "#cde0d6"};background:${active ? "#0f7a53" : "#ffffff"};color:${active ? "#ffffff" : "#143026"};">${escapeHtml(p.label)}</a>`;
     }).join("");
 
+    const picks = local.getPositiveAlternatives(currentSettings.ageBand, goals, 6);
+    const cardsHtml = picks
+      .map((it) => {
+        const href = `https://www.youtube.com/results?search_query=${encodeURIComponent(it.searchQuery)}`;
+        const isGoal = goals.includes(it.pillar);
+        return `
+          <a href="${href}" style="display:flex;flex-direction:column;justify-content:space-between;padding:14px;border-radius:14px;border:1px solid ${isGoal ? "#9bd6ba" : "#d7e7df"};background:#ffffff;color:#143026;text-decoration:none;box-shadow:0 2px 8px rgba(20,48,38,0.04);">
+            <div>
+              <div style="display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:${isGoal ? "#e6f6ee" : "#f1f5f9"};color:${isGoal ? "#0f7a53" : "#475569"};margin-bottom:8px;">
+                ${escapeHtml(it.skillBadge)}
+              </div>
+              <div style="font-weight:700;font-size:14px;line-height:1.35;margin-bottom:4px;">${escapeHtml(it.title)}</div>
+              <div style="font-size:12px;color:#527061;margin-bottom:8px;">${escapeHtml(it.channel)}</div>
+            </div>
+            <div style="font-size:11px;color:#0f5f42;background:#f4faf6;padding:6px 8px;border-radius:8px;">
+              Off-screen: ${escapeHtml(it.offlinePrompt)}
+            </div>
+          </a>`;
+      })
+      .join("");
+
+    const limitLabel = currentSettings.dailyLimitMinutes > 0 ? `${remaining}m left today` : "No daily limit";
+
     bar.innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span style="font-size:13px;font-weight:800;color:#0f7a53;">Kids Safe ALGO</span>
-        <span style="font-size:12px;color:#4e6b5c;">${escapeHtml(currentSettings.childName)} (Ages ${escapeHtml(currentSettings.ageBand)})</span>
-        <span id="ksa-time-pill" style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#ffffff;border:1px solid #cce6d8;color:#0f5f42;">${remaining}m left today</span>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:15px;font-weight:800;color:#0f7a53;">Kids Safe ALGO</span>
+          <span style="font-size:13px;color:#4e6b5c;">${escapeHtml(currentSettings.childName)} · Ages ${escapeHtml(currentSettings.ageBand)}</span>
+          <span id="ksa-time-pill" style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:#ffffff;border:1px solid #cce6d8;color:#0f5f42;">${escapeHtml(limitLabel)}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          ${pills}
+        </div>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        ${pills}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;">
+        ${cardsHtml}
       </div>`;
 
-    host.prepend(bar);
+    if (!existing) {
+      host.prepend(bar);
+    }
   }
 
   function hideElements(selectors, hide) {
