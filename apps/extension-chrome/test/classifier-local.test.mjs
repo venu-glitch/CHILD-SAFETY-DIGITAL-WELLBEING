@@ -96,4 +96,30 @@ describe("Kids Safe ALGO Chrome Extension v2.5 local engine", () => {
     expect(hiAlts[0].videoId).toBe("hi1");
     expect(hiAlts.some((a) => a.channel === "BadChannel")).toBe(false);
   });
+
+  it("rankSafeFeed enforces strict age windows (minAge/maxAge), language filter, goal-first ordering & channel diversity", () => {
+    const sample = [
+      { videoId: "t1", title: "Baby Songs", channel: "Super Simple", pillar: "music", lang: "en", minAge: 0, maxAge: 6 },
+      { videoId: "t2", title: "Telugu Rhymes", channel: "ChuChuTV Telugu", pillar: "music", lang: "te", minAge: 0, maxAge: 7 },
+      { videoId: "k1", title: "5th Grade Science", channel: "Crash Course Kids", pillar: "learning", lang: "en", minAge: 5, maxAge: 12 },
+      { videoId: "c1", title: "Chess Opening 1", channel: "Chess.com", pillar: "chess", lang: "en", minAge: 7, maxAge: 17 },
+      { videoId: "c2", title: "Chess Opening 2", channel: "Chess.com", pillar: "chess", lang: "en", minAge: 7, maxAge: 17 },
+      { videoId: "c3", title: "Chess Tactics", channel: "GothamChess", pillar: "chess", lang: "en", minAge: 9, maxAge: 17 },
+      { videoId: "p1", title: "Custom Parent Pick", channel: "MyFav", pillar: "coding", lang: "any", minAge: 0, maxAge: 17 },
+    ];
+
+    // 1. Toddler (0-4) + Telugu only -> ONLY Telugu toddler video + parent custom pick, ZERO 5th-grade or English videos!
+    const toddlerTe = local.rankSafeFeed(sample, { ageBand: "0-4", languages: ["te"], learningGoals: ["music"] });
+    expect(toddlerTe.map((v) => v.videoId)).toEqual(["t2", "p1"]);
+
+    // 2. Teen (16-17) + English + Chess goal -> NO baby songs (maxAge 6), Chess ranked first & interleaved across Chess.com + GothamChess!
+    const teenChess = local.rankSafeFeed(sample, { ageBand: "16-17", languages: ["en"], learningGoals: ["chess"] });
+    expect(teenChess.some((v) => v.videoId === "t1")).toBe(false);
+    expect(teenChess[0].pillar).toBe("chess");
+    expect(teenChess[0].channel).not.toBe(teenChess[1].channel);
+
+    // 3. goalsOnly mode returns strictly selected learningGoals
+    const strictGoals = local.rankSafeFeed(sample, { ageBand: "16-17", languages: ["en"], learningGoals: ["chess"], goalsOnly: true });
+    expect(strictGoals.every((v) => v.pillar === "chess")).toBe(true);
+  });
 });

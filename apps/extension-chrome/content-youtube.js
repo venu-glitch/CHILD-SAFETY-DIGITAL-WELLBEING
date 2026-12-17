@@ -59,6 +59,7 @@
   let activeHomeLang = "selected";
   let activeHomeSort = "goals";
   let activeHomeQuery = "";
+  let activeGoalsOnly = false;
   let homeVisibleCount = 24;
   let shuffleOffset = 0;
   let pageBlockedCount = 0;
@@ -96,10 +97,7 @@
     if (existing) existing.remove();
   }
 
-  function getEligibleLiveVideos(pillarOverride) {
-    const rank = local.AGE_BAND_RANK[currentSettings.ageBand] || 2;
-    const maxAge = rank === 1 ? 5 : rank === 2 ? 8 : rank === 3 ? 12 : 17;
-    const goals = currentSettings.learningGoals || ["learning", "coding", "chess"];
+  function getEligibleLiveVideos(pillarOverride, goalsOnlyOverride) {
     const selectedLangs =
       Array.isArray(currentSettings.languages) && currentSettings.languages.length > 0
         ? currentSettings.languages
@@ -110,40 +108,19 @@
         : activeHomeLang === "selected"
           ? selectedLangs
           : [activeHomeLang];
-    const pillarFilter = pillarOverride !== undefined ? pillarOverride : activeHomePillar;
-    const q = activeHomeQuery.trim().toLowerCase();
 
-    const source = liveCatalog.length > 0 ? liveCatalog : local.POSITIVE_ALTERNATIVES;
-    const filtered = source.filter((item) => {
-      if ((item.minAge ?? 0) > maxAge) return false;
-      if (langs && item.lang && item.lang !== "any" && !langs.includes(item.lang)) return false;
-      if (pillarFilter !== "all" && item.pillar !== pillarFilter) return false;
-      if (q && !`${item.title} ${item.channel} ${item.skillBadge || ""}`.toLowerCase().includes(q)) return false;
-      const verdict = local.classifyVideoLocal({
-        title: item.title,
-        channel: item.channel,
-        ageBand: currentSettings.ageBand,
-        filterAiSlop: currentSettings.filterAiSlop,
-        blockedChannels: currentSettings.blockedChannels,
-      });
-      return verdict.severity === "safe" || verdict.severity === "caution";
+    return local.rankSafeFeed(liveCatalog, {
+      ageBand: currentSettings.ageBand,
+      learningGoals: currentSettings.learningGoals,
+      languages: langs,
+      pillar: pillarOverride !== undefined ? pillarOverride : activeHomePillar,
+      goalsOnly: goalsOnlyOverride !== undefined ? goalsOnlyOverride : activeGoalsOnly,
+      sort: activeHomeSort,
+      query: activeHomeQuery,
+      filterAiSlop: currentSettings.filterAiSlop,
+      blockedChannels: currentSettings.blockedChannels,
+      shuffleOffset,
     });
-
-    let ordered;
-    if (activeHomeSort === "newest") {
-      ordered = [...filtered].sort((a, b) => String(b.published || "").localeCompare(String(a.published || "")));
-    } else {
-      ordered = [
-        ...filtered.filter((it) => goals.includes(it.pillar)),
-        ...filtered.filter((it) => !goals.includes(it.pillar)),
-      ];
-    }
-
-    if (shuffleOffset > 0 && ordered.length > 1) {
-      const shift = shuffleOffset % ordered.length;
-      return [...ordered.slice(shift), ...ordered.slice(0, shift)];
-    }
-    return ordered;
   }
 
   function showFriendlyOverlay({
@@ -247,10 +224,10 @@
     const remaining = Math.max(0, (currentSettings.dailyLimitMinutes || 45) - Math.floor(usageToday.minutes || 0));
     const goals = currentSettings.learningGoals || ["learning", "coding", "chess"];
     const langs = currentSettings.languages || ["en"];
-    const allEligible = getEligibleLiveVideos("all");
+    const allEligible = getEligibleLiveVideos("all", false);
     const totalAllEligible = allEligible.length;
-    const eligible = activeHomePillar === "all" ? allEligible : getEligibleLiveVideos();
-    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${langs.join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}|${activeHomePillar}|${activeHomeLang}|${activeHomeSort}|${activeHomeQuery}|${homeVisibleCount}|${shuffleOffset}|${eligible.length}|${totalAllEligible}`;
+    const eligible = !activeGoalsOnly && activeHomePillar === "all" ? allEligible : getEligibleLiveVideos();
+    const sig = `${currentSettings.childName}|${currentSettings.ageBand}|${goals.slice().sort().join(",")}|${langs.join(",")}|${remaining}|${currentSettings.dailyLimitMinutes}|${activeHomePillar}|${activeGoalsOnly}|${activeHomeLang}|${activeHomeSort}|${activeHomeQuery}|${homeVisibleCount}|${shuffleOffset}|${eligible.length}|${totalAllEligible}`;
 
     if (existing && existing.dataset.ksaSig === sig) {
       return;
@@ -273,15 +250,18 @@
       pillarCounts[item.pillar] = (pillarCounts[item.pillar] || 0) + 1;
     }
 
+    const goalCount = allEligible.filter((it) => goals.includes(it.pillar)).length;
     const pillarButtons = [
-      { id: "all", label: `All Safe Videos (${totalAllEligible})` },
+      { id: "all", label: `All Safe Videos (${totalAllEligible})`, isActive: !activeGoalsOnly && activeHomePillar === "all" },
+      { id: "__goals__", label: `My Goals (${goalCount})`, isActive: activeGoalsOnly },
       ...local.POSITIVE_PILLARS.map((p) => ({
         id: p.id,
         label: pillarCounts[p.id] ? `${p.label} (${pillarCounts[p.id]})` : p.label,
+        isActive: !activeGoalsOnly && activeHomePillar === p.id,
       })),
     ]
       .map((p) => {
-        const active = activeHomePillar === p.id;
+        const active = p.isActive;
         return `<button type="button" data-ksa-pillar="${p.id}" style="padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${active ? "#0f7a53" : "#cde0d6"};background:${active ? "#0f7a53" : "#ffffff"};color:${active ? "#ffffff" : "#143026"};">${escapeHtml(p.label)}</button>`;
       })
       .join("");
@@ -367,7 +347,14 @@
 
     bar.querySelectorAll("[data-ksa-pillar]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeHomePillar = btn.getAttribute("data-ksa-pillar") || "all";
+        const val = btn.getAttribute("data-ksa-pillar") || "all";
+        if (val === "__goals__") {
+          activeGoalsOnly = true;
+          activeHomePillar = "all";
+        } else {
+          activeGoalsOnly = false;
+          activeHomePillar = val;
+        }
         homeVisibleCount = 24;
         scheduleScan();
       });
@@ -816,7 +803,7 @@
       remotePaused = Boolean(data.devicePaused);
       const u = data.usageToday;
       usageToday = u && u.date === todayKey() ? u : { date: todayKey(), minutes: 0 };
-      if (Array.isArray(data.liveCatalog) && data.liveCatalog.length > 0 && data.liveCatalogVersion === "2.6.0") {
+      if (Array.isArray(data.liveCatalog) && data.liveCatalog.length > 0 && data.liveCatalogVersion === "2.6.1") {
         liveCatalog = data.liveCatalog;
       } else {
         chrome.runtime.sendMessage({ type: "FETCH_LIVE_CATALOG", force: true }, (res) => {
@@ -847,6 +834,13 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (changes.localSettings) {
+      // Always re-sync Home filter to the parent's latest popup Languages/Age/Goals
+      activeHomeLang = "selected";
+      activeHomePillar = "all";
+      activeGoalsOnly = false;
+      homeVisibleCount = 24;
+    }
     if (changes.localSettings || changes.devicePaused || changes.usageToday || changes.liveCatalog) {
       lastCheckedWatchUrl = "";
       lastCheckedSearchUrl = "";

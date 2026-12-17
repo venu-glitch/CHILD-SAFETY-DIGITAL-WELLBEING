@@ -10,6 +10,16 @@
     "16-17": 5,
   };
 
+  // [minOverlapAge, maxAllowedMinAge]: an item matches an age band if
+  // item.minAge <= maxAllowedMinAge AND (item.maxAge ?? 17) >= minOverlapAge
+  const AGE_BAND_WINDOWS = {
+    "0-4": [0, 4],
+    "5-8": [4, 8],
+    "9-12": [8, 12],
+    "13-15": [11, 15],
+    "16-17": [12, 17],
+  };
+
   const AGE_BAND_DEFAULTS = {
     "0-4": {
       dailyLimitMinutes: 30,
@@ -387,8 +397,82 @@
     return scored.slice(0, cap);
   }
 
+  function interleaveByChannel(items) {
+    const queues = new Map();
+    for (const item of items) {
+      const key = item.channel || "unknown";
+      if (!queues.has(key)) queues.set(key, []);
+      queues.get(key).push(item);
+    }
+    const lists = Array.from(queues.values());
+    const out = [];
+    let added = true;
+    while (added) {
+      added = false;
+      for (const list of lists) {
+        if (list.length > 0) {
+          out.push(list.shift());
+          added = true;
+        }
+      }
+    }
+    return out;
+  }
+
+  function rankSafeFeed(catalog, options) {
+    const opts = options || {};
+    const ageBand = AGE_BAND_WINDOWS[opts.ageBand] ? opts.ageBand : "5-8";
+    const [bandMin, bandMax] = AGE_BAND_WINDOWS[ageBand];
+    const goals = Array.isArray(opts.learningGoals) && opts.learningGoals.length > 0 ? opts.learningGoals : ["learning"];
+    const langs = Array.isArray(opts.languages) && opts.languages.length > 0 ? opts.languages : null;
+    const pillarFilter = opts.pillar || "all";
+    const goalsOnly = Boolean(opts.goalsOnly);
+    const sort = opts.sort || "goals";
+    const q = String(opts.query || "").trim().toLowerCase();
+    const filterAiSlop = opts.filterAiSlop !== false;
+    const blockedChannels = Array.isArray(opts.blockedChannels) ? opts.blockedChannels : [];
+    const shuffleOffset = Number(opts.shuffleOffset || 0);
+
+    const source = Array.isArray(catalog) && catalog.length > 0 ? catalog : POSITIVE_ALTERNATIVES;
+    const filtered = source.filter((item) => {
+      const itemMin = item.minAge ?? 0;
+      const itemMax = item.maxAge ?? 17;
+      if (itemMin > bandMax || itemMax < bandMin) return false;
+      if (langs && item.lang && item.lang !== "any" && !langs.includes(item.lang)) return false;
+      if (pillarFilter !== "all" && item.pillar !== pillarFilter) return false;
+      if (goalsOnly && !goals.includes(item.pillar)) return false;
+      if (q && !`${item.title} ${item.channel} ${item.skillBadge || ""} ${item.pillar || ""}`.toLowerCase().includes(q)) {
+        return false;
+      }
+      const verdict = classifyVideoLocal({
+        title: item.title,
+        channel: item.channel,
+        ageBand,
+        filterAiSlop,
+        blockedChannels,
+      });
+      return verdict.severity === "safe" || verdict.severity === "caution";
+    });
+
+    let ordered;
+    if (sort === "newest") {
+      ordered = [...filtered].sort((a, b) => String(b.published || "").localeCompare(String(a.published || "")));
+    } else {
+      const goalMatches = interleaveByChannel(filtered.filter((it) => goals.includes(it.pillar)));
+      const otherMatches = interleaveByChannel(filtered.filter((it) => !goals.includes(it.pillar)));
+      ordered = [...goalMatches, ...otherMatches];
+    }
+
+    if (shuffleOffset > 0 && ordered.length > 1) {
+      const shift = shuffleOffset % ordered.length;
+      return [...ordered.slice(shift), ...ordered.slice(0, shift)];
+    }
+    return ordered;
+  }
+
   const api = {
     AGE_BAND_RANK,
+    AGE_BAND_WINDOWS,
     AGE_BAND_DEFAULTS,
     LANGUAGES,
     REGION_PRESETS,
@@ -399,6 +483,7 @@
     classifyVideoLocal,
     checkSearchQueryLocal,
     getPositiveAlternatives,
+    rankSafeFeed,
   };
 
   if (typeof module !== "undefined" && module.exports) {

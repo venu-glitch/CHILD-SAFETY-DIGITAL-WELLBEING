@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kids Safe ALGO — Calm YouTube for Kids",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Standalone age-aware YouTube protection: hides Shorts & AI slop, filters unsafe videos with positive alternatives, and locks settings with a Parent PIN.",
   "icons": {
     "16": "icons/icon16.png",
