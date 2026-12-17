@@ -3,6 +3,8 @@
   const AGE_BANDS = ["0-4", "5-8", "9-12", "13-15", "16-17"];
 
   let settings = null;
+  let profiles = [];
+  let activeProfileId = "";
   let setupAgeBand = "5-8";
   let unlocked = false;
 
@@ -23,10 +25,76 @@
     }, 2800);
   }
 
-  async function saveSettings(patch) {
-    settings = { ...settings, ...patch };
-    await chrome.storage.local.set({ localSettings: settings });
+  async function persistAll(nextSettings, nextProfiles, nextActiveId) {
+    settings = nextSettings;
+    if (nextProfiles) profiles = nextProfiles;
+    if (nextActiveId) activeProfileId = nextActiveId;
+    // Sync active profile back into profiles array
+    if (activeProfileId && profiles.length > 0) {
+      profiles = profiles.map((p) =>
+        p.id === activeProfileId
+          ? {
+              ...p,
+              name: settings.childName,
+              ageBand: settings.ageBand,
+              learningGoals: settings.learningGoals,
+              dailyLimitMinutes: settings.dailyLimitMinutes,
+            }
+          : p
+      );
+    }
+    await chrome.storage.local.set({
+      localSettings: settings,
+      childProfiles: profiles,
+      activeChildProfileId: activeProfileId,
+    });
     render();
+  }
+
+  async function saveSettings(patch) {
+    await persistAll({ ...settings, ...patch });
+  }
+
+  async function switchChildProfile(target, requirePinIfOlder) {
+    const currentRank = local.AGE_BAND_RANK[settings.ageBand] || 2;
+    const targetRank = local.AGE_BAND_RANK[target.ageBand] || 2;
+    if (requirePinIfOlder && targetRank > currentRank && settings.parentPin) {
+      const entered = window.prompt(`Enter Parent PIN to switch to ${target.name} (Ages ${target.ageBand}):`);
+      if (entered?.trim() !== settings.parentPin) {
+        if (entered !== null) showToast("Incorrect Parent PIN", true);
+        return;
+      }
+    }
+    const defaults = local.AGE_BAND_DEFAULTS[target.ageBand] || {};
+    await persistAll(
+      {
+        ...settings,
+        ...defaults,
+        childName: target.name,
+        ageBand: target.ageBand,
+        learningGoals: target.learningGoals || ["learning", "creativity"],
+        dailyLimitMinutes: target.dailyLimitMinutes ?? defaults.dailyLimitMinutes ?? 45,
+      },
+      profiles,
+      target.id
+    );
+    showToast(`Switched to ${target.name} (${target.ageBand})`);
+  }
+
+  function renderProfileChips(containerId, requirePinIfOlder) {
+    const host = $(containerId);
+    if (!host) return;
+    host.innerHTML = "";
+    profiles.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = p.id === activeProfileId ? "chip active" : "chip";
+      btn.textContent = `${p.name} (${p.ageBand})`;
+      btn.addEventListener("click", () => {
+        if (p.id !== activeProfileId) switchChildProfile(p, requirePinIfOlder);
+      });
+      host.appendChild(btn);
+    });
   }
 
   function renderAgeChips(containerId, activeBand, onSelect) {
@@ -61,13 +129,86 @@
     });
   }
 
+  function renderLangChips() {
+    const host = $("langChips");
+    if (!host) return;
+    host.innerHTML = "";
+    const langs = Array.isArray(settings.languages) && settings.languages.length ? settings.languages : ["en"];
+    local.LANGUAGES.forEach((l) => {
+      const active = langs.includes(l.id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = active ? "chip active" : "chip";
+      btn.textContent = l.label;
+      btn.addEventListener("click", async () => {
+        const next = active ? langs.filter((x) => x !== l.id) : [...langs, l.id];
+        await saveSettings({ languages: next.length ? next : ["en"] });
+        showToast("Languages updated");
+      });
+      host.appendChild(btn);
+    });
+  }
+
+  function renderTagList(containerId, items, labelFn, onRemove) {
+    const host = $(containerId);
+    if (!host) return;
+    host.innerHTML = "";
+    items.forEach((item, idx) => {
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = labelFn(item);
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.addEventListener("click", () => onRemove(idx));
+      tag.appendChild(x);
+      host.appendChild(tag);
+    });
+  }
+
   async function render() {
-    const st = await chrome.storage.local.get(["localSettings", "devicePaused", "usageToday", "blockedToday"]);
+    const st = await chrome.storage.local.get([
+      "localSettings",
+      "childProfiles",
+      "activeChildProfileId",
+      "devicePaused",
+      "usageToday",
+      "blockedToday",
+      "weeklyStats",
+    ]);
     settings = st.localSettings || null;
+    profiles = Array.isArray(st.childProfiles) ? st.childProfiles : [];
+    activeProfileId = st.activeChildProfileId || "";
+
+    if (settings?.enabled && profiles.length === 0) {
+      const firstId = "child-1";
+      profiles = [
+        {
+          id: firstId,
+          name: settings.childName || "Mia",
+          ageBand: settings.ageBand || "5-8",
+          learningGoals: settings.learningGoals || ["learning", "creativity"],
+          dailyLimitMinutes: settings.dailyLimitMinutes ?? 45,
+        },
+      ];
+      activeProfileId = firstId;
+    }
+
     const remotePaused = Boolean(st.devicePaused);
     const usage = st.usageToday && st.usageToday.date === todayKey() ? st.usageToday.minutes : 0;
     const blocked = st.blockedToday && st.blockedToday.date === todayKey() ? st.blockedToday.count : 0;
     const blockedItems = st.blockedToday && st.blockedToday.date === todayKey() ? st.blockedToday.items || [] : [];
+
+    // 7-day digest aggregation
+    const weekly = st.weeklyStats || {};
+    let totalMin7 = 0;
+    let totalFilt7 = 0;
+    for (const day of Object.values(weekly)) {
+      totalMin7 += Number(day?.watchMinutes || 0);
+      totalFilt7 += Number(day?.filteredCount || 0);
+    }
+    if ($("digestMinutes")) $("digestMinutes").textContent = `${Math.round(totalMin7)}m`;
+    if ($("digestFiltered")) $("digestFiltered").textContent = String(totalFilt7);
 
     const logEl = $("filteredLogList");
     if (logEl) {
@@ -107,7 +248,7 @@
 
     if (!unlocked) {
       $("lockedView").classList.remove("hidden");
-      $("lockedChildInfo").textContent = `${settings.childName} (Ages ${settings.ageBand})`;
+      renderProfileChips("lockedProfileRow", true);
       const left =
         settings.dailyLimitMinutes > 0
           ? `${Math.max(0, Math.round(settings.dailyLimitMinutes - usage))}m`
@@ -122,18 +263,48 @@
     pauseBtn.textContent = isPaused ? "Resume YouTube" : "Pause YouTube";
     pauseBtn.className = isPaused ? "btn" : "btn warn";
 
+    renderProfileChips("parentProfileChips", false);
     renderAgeChips("ageChips", settings.ageBand, async (band) => {
       const defaults = local.AGE_BAND_DEFAULTS[band] || {};
       await saveSettings({ ageBand: band, ...defaults });
       showToast(`Switched to Ages ${band}`);
     });
     renderGoalChips();
+    renderLangChips();
 
     $("tglShorts").checked = Boolean(settings.hideShorts);
     $("tglAutoplay").checked = Boolean(settings.disableAutoplay);
     $("tglComments").checked = Boolean(settings.hideComments);
+    $("tglEndScreens").checked = settings.hideEndScreens !== false;
+    $("tglSafeSidebar").checked = Boolean(settings.safeSidebar);
     $("tglSlop").checked = Boolean(settings.filterAiSlop);
     $("dailyLimitSelect").value = String(settings.dailyLimitMinutes ?? 45);
+    $("tglBedtime").checked = Boolean(settings.bedtimeEnabled);
+    $("bedtimeStart").value = settings.bedtimeStart || "20:30";
+    $("bedtimeEnd").value = settings.bedtimeEnd || "07:00";
+
+    renderTagList(
+      "customChannelsList",
+      settings.customChannels || [],
+      (c) => c.name,
+      async (idx) => {
+        const next = (settings.customChannels || []).filter((_, i) => i !== idx);
+        await saveSettings({ customChannels: next });
+        chrome.runtime.sendMessage({ type: "FETCH_LIVE_CATALOG", force: true });
+        showToast("Channel removed");
+      }
+    );
+
+    renderTagList(
+      "blockedChannelsList",
+      settings.blockedChannels || [],
+      (c) => c,
+      async (idx) => {
+        const next = (settings.blockedChannels || []).filter((_, i) => i !== idx);
+        await saveSettings({ blockedChannels: next });
+        showToast("Channel unblocked");
+      }
+    );
   }
 
   // First-run setup
@@ -145,22 +316,39 @@
       return;
     }
     const defaults = local.AGE_BAND_DEFAULTS[setupAgeBand] || {};
-    settings = {
-      enabled: true,
-      childName,
-      ageBand: setupAgeBand,
-      learningGoals: ["learning", "creativity"],
-      paused: false,
-      parentPin: pin,
-      ...defaults,
-    };
+    const firstId = `child-${Date.now()}`;
+    const nextProfiles = [
+      {
+        id: firstId,
+        name: childName,
+        ageBand: setupAgeBand,
+        learningGoals: ["learning", "creativity"],
+        dailyLimitMinutes: defaults.dailyLimitMinutes ?? 45,
+      },
+    ];
     unlocked = true;
-    await chrome.storage.local.set({ localSettings: settings });
+    await persistAll(
+      {
+        enabled: true,
+        childName,
+        ageBand: setupAgeBand,
+        learningGoals: ["learning", "creativity"],
+        languages: ["en"],
+        bedtimeEnabled: false,
+        bedtimeStart: "20:30",
+        bedtimeEnd: "07:00",
+        blockedChannels: [],
+        customChannels: [],
+        paused: false,
+        parentPin: pin,
+        ...defaults,
+      },
+      nextProfiles,
+      firstId
+    );
     showToast("Kids Safe YouTube is now active!");
-    render();
   });
 
-  // Unlock with PIN
   function tryUnlock() {
     const entered = $("unlockPinInput").value.trim();
     if (!settings?.parentPin || entered === settings.parentPin) {
@@ -176,7 +364,6 @@
     if (e.key === "Enter") tryUnlock();
   });
 
-  // Parent widget actions
   $("lockBtn").addEventListener("click", () => {
     unlocked = false;
     render();
@@ -192,6 +379,8 @@
   $("tglShorts").addEventListener("change", (e) => saveSettings({ hideShorts: e.target.checked }));
   $("tglAutoplay").addEventListener("change", (e) => saveSettings({ disableAutoplay: e.target.checked }));
   $("tglComments").addEventListener("change", (e) => saveSettings({ hideComments: e.target.checked }));
+  $("tglEndScreens").addEventListener("change", (e) => saveSettings({ hideEndScreens: e.target.checked }));
+  $("tglSafeSidebar").addEventListener("change", (e) => saveSettings({ safeSidebar: e.target.checked }));
   $("tglSlop").addEventListener("change", (e) => saveSettings({ filterAiSlop: e.target.checked }));
 
   $("dailyLimitSelect").addEventListener("change", async (e) => {
@@ -204,6 +393,59 @@
     showToast("Today's timer reset to 0m");
   });
 
+  $("tglBedtime").addEventListener("change", (e) =>
+    saveSettings({
+      bedtimeEnabled: e.target.checked,
+      bedtimeStart: $("bedtimeStart").value || "20:30",
+      bedtimeEnd: $("bedtimeEnd").value || "07:00",
+    })
+  );
+  $("bedtimeStart").addEventListener("change", (e) => saveSettings({ bedtimeStart: e.target.value }));
+  $("bedtimeEnd").addEventListener("change", (e) => saveSettings({ bedtimeEnd: e.target.value }));
+
+  $("addChildBtn").addEventListener("click", async () => {
+    const name = $("newChildName").value.trim();
+    const ageBand = $("newChildAge").value;
+    if (!name) return showToast("Enter a child's name", true);
+    const id = `child-${Date.now()}`;
+    const defaults = local.AGE_BAND_DEFAULTS[ageBand] || {};
+    const nextProfiles = [
+      ...profiles,
+      { id, name, ageBand, learningGoals: ["learning", "creativity"], dailyLimitMinutes: defaults.dailyLimitMinutes ?? 45 },
+    ];
+    $("newChildName").value = "";
+    await persistAll(
+      { ...settings, ...defaults, childName: name, ageBand, dailyLimitMinutes: defaults.dailyLimitMinutes ?? 45 },
+      nextProfiles,
+      id
+    );
+    showToast(`Added ${name} (${ageBand})`);
+  });
+
+  $("addCustomChannelBtn").addEventListener("click", () => {
+    const input = $("customChannelInput").value.trim();
+    if (!input) return;
+    showToast("Adding channel feed...");
+    chrome.runtime.sendMessage({ type: "RESOLVE_AND_ADD_CHANNEL", input }, (res) => {
+      if (res?.ok) {
+        $("customChannelInput").value = "";
+        showToast(`Added ${res.channel.name} (${res.count} total videos)`);
+        render();
+      } else {
+        showToast(res?.error || "Could not add channel", true);
+      }
+    });
+  });
+
+  $("blockChannelBtn").addEventListener("click", async () => {
+    const ch = $("blockChannelInput").value.trim();
+    if (!ch) return;
+    const next = Array.from(new Set([...(settings.blockedChannels || []), ch]));
+    $("blockChannelInput").value = "";
+    await saveSettings({ blockedChannels: next });
+    showToast(`Blocked "${ch}"`);
+  });
+
   $("testTitleBtn").addEventListener("click", () => {
     const title = $("testTitleInput").value.trim();
     if (!title) return;
@@ -211,6 +453,7 @@
       title,
       ageBand: settings.ageBand,
       filterAiSlop: settings.filterAiSlop,
+      blockedChannels: settings.blockedChannels,
     });
     $("testTitleResult").textContent = `${res.severity.toUpperCase()} — ${res.contextNote || "Allowed for this age band."}`;
   });

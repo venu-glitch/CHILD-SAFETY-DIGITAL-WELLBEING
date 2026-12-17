@@ -1,30 +1,56 @@
 const DEFAULT_API_BASE = "http://localhost:4000";
 const CATALOG_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
-// 18 verified official YouTube public Atom feeds (zero API key, zero HTML scraping, ~270 fresh videos)
+// 19 verified official YouTube public Atom feeds (zero API key, ~285 fresh videos)
 const CURATED_CHANNELS = [
-  { id: "UCLsooMJoIpl_7ux2jvdPB-Q", name: "Super Simple Songs", pillar: "learning", minAge: 0, badge: "Early Learner" },
-  { id: "UCPlwvN0w4qFSP1FllALB92w", name: "Numberblocks", pillar: "learning", minAge: 0, badge: "Math Explorer" },
-  { id: "UC5uIZ2KOZZeQDQo_Gsi_qbQ", name: "Cosmic Kids Yoga", pillar: "movement", minAge: 0, badge: "Active Mover" },
-  { id: "UC5XMF3Inoi8R9nSI8ChOsdQ", name: "Art for Kids Hub", pillar: "creativity", minAge: 3, badge: "Creative Artist" },
-  { id: "UCc_-hy0u9-oKlNdMKHBudcQ", name: "TheDadLab", pillar: "creativity", minAge: 3, badge: "Science Maker" },
-  { id: "UC2YBT7HYqCbbvzu3kKZ3wnw", name: "GoNoodle", pillar: "movement", minAge: 3, badge: "Move & Groove" },
-  { id: "UC7EFWpvc1wYuUwrtZ_BLi9A", name: "Kids Learning Tube", pillar: "learning", minAge: 4, badge: "Curious Mind" },
-  { id: "UCXVCgDuD_QCkI7gTKU7-tpg", name: "Nat Geo Kids", pillar: "learning", minAge: 4, badge: "Nature Explorer" },
-  { id: "UCfPyVJEBD7Di1YYjTdS2v8g", name: "Homeschool Pop", pillar: "learning", minAge: 4, badge: "Fun Facts" },
-  { id: "UCONtPx56PSebXJOxbFv-2jQ", name: "Crash Course Kids", pillar: "learning", minAge: 5, badge: "Science Explorer" },
-  { id: "UCJyEBMU1xVP2be1-AoGS1BA", name: "Code & AI", pillar: "technology", minAge: 6, badge: "Young Coder" },
-  { id: "UCZYTClx2T1of7BRZ86-8fow", name: "SciShow", pillar: "learning", minAge: 7, badge: "Science Scholar" },
-  { id: "UCpVm7bg6pXKo1Pr6k5kxG9A", name: "National Geographic", pillar: "learning", minAge: 7, badge: "World Explorer" },
-  { id: "UCsooa4yRKGN_zEE8iknghZA", name: "TED-Ed", pillar: "confidence", minAge: 7, badge: "Big Thinker" },
-  { id: "UCY1kMZp36IQSyNx_9h4mpCg", name: "Mark Rober", pillar: "technology", minAge: 7, badge: "Engineer Builder" },
-  { id: "UCsXVk37bltHxD1rDPwtNM8Q", name: "Kurzgesagt", pillar: "learning", minAge: 9, badge: "Deep Science" },
-  { id: "UCUHW94eEFW7hkUMVaZz4eDg", name: "minutephysics", pillar: "learning", minAge: 9, badge: "Physics Pro" },
-  { id: "UC6107grRI4m0o2-emgoDnAA", name: "SmarterEveryDay", pillar: "learning", minAge: 9, badge: "Curious Engineer" },
+  { id: "UCLsooMJoIpl_7ux2jvdPB-Q", name: "Super Simple Songs", pillar: "learning", lang: "en", minAge: 0, badge: "Early Learner" },
+  { id: "UCPlwvN0w4qFSP1FllALB92w", name: "Numberblocks", pillar: "learning", lang: "en", minAge: 0, badge: "Math Explorer" },
+  { id: "UC5uIZ2KOZZeQDQo_Gsi_qbQ", name: "Cosmic Kids Yoga", pillar: "movement", lang: "en", minAge: 0, badge: "Active Mover" },
+  { id: "UC5XMF3Inoi8R9nSI8ChOsdQ", name: "Art for Kids Hub", pillar: "creativity", lang: "en", minAge: 3, badge: "Creative Artist" },
+  { id: "UCc_-hy0u9-oKlNdMKHBudcQ", name: "TheDadLab", pillar: "creativity", lang: "en", minAge: 3, badge: "Science Maker" },
+  { id: "UC2YBT7HYqCbbvzu3kKZ3wnw", name: "GoNoodle", pillar: "movement", lang: "en", minAge: 3, badge: "Move & Groove" },
+  { id: "UC7EFWpvc1wYuUwrtZ_BLi9A", name: "Kids Learning Tube", pillar: "learning", lang: "en", minAge: 4, badge: "Curious Mind" },
+  { id: "UCXVCgDuD_QCkI7gTKU7-tpg", name: "Nat Geo Kids", pillar: "learning", lang: "en", minAge: 4, badge: "Nature Explorer" },
+  { id: "UCfPyVJEBD7Di1YYjTdS2v8g", name: "Homeschool Pop", pillar: "learning", lang: "en", minAge: 4, badge: "Fun Facts" },
+  { id: "UCONtPx56PSebXJOxbFv-2jQ", name: "Crash Course Kids", pillar: "learning", lang: "en", minAge: 5, badge: "Science Explorer" },
+  { id: "UCJyEBMU1xVP2be1-AoGS1BA", name: "Code & AI", pillar: "technology", lang: "en", minAge: 6, badge: "Young Coder" },
+  { id: "UCZYTClx2T1of7BRZ86-8fow", name: "SciShow", pillar: "learning", lang: "en", minAge: 7, badge: "Science Scholar" },
+  { id: "UCpVm7bg6pXKo1Pr6k5kxG9A", name: "National Geographic", pillar: "learning", lang: "en", minAge: 7, badge: "World Explorer" },
+  { id: "UCsooa4yRKGN_zEE8iknghZA", name: "TED-Ed", pillar: "confidence", lang: "en", minAge: 7, badge: "Big Thinker" },
+  { id: "UCY1kMZp36IQSyNx_9h4mpCg", name: "Mark Rober", pillar: "technology", lang: "en", minAge: 7, badge: "Engineer Builder" },
+  { id: "UCsXVk37bltHxD1rDPwtNM8Q", name: "Kurzgesagt", pillar: "learning", lang: "en", minAge: 9, badge: "Deep Science" },
+  { id: "UCUHW94eEFW7hkUMVaZz4eDg", name: "minutephysics", pillar: "learning", lang: "en", minAge: 9, badge: "Physics Pro" },
+  { id: "UC6107grRI4m0o2-emgoDnAA", name: "SmarterEveryDay", pillar: "learning", lang: "en", minAge: 9, badge: "Curious Engineer" },
+  { id: "UCENv8pH4LkzvuSV_qHIcslg", name: "C'est pas sorcier", pillar: "learning", lang: "fr", minAge: 6, badge: "Science FR" },
 ];
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function pruneWeeklyStats(stats) {
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const out = {};
+  for (const [day, val] of Object.entries(stats || {})) {
+    const ts = Date.parse(`${day}T00:00:00Z`);
+    if (!Number.isNaN(ts) && ts >= cutoff) {
+      out[day] = val;
+    }
+  }
+  return out;
+}
+
+async function bumpWeeklyStat({ watchMinutesDelta = 0, filteredDelta = 0 }) {
+  const st = await chrome.storage.local.get(["weeklyStats"]);
+  const stats = pruneWeeklyStats(st.weeklyStats || {});
+  const key = todayKey();
+  const prev = stats[key] || { watchMinutes: 0, filteredCount: 0 };
+  stats[key] = {
+    watchMinutes: Number((prev.watchMinutes + watchMinutesDelta).toFixed(2)),
+    filteredCount: prev.filteredCount + filteredDelta,
+  };
+  await chrome.storage.local.set({ weeklyStats: stats });
+  return stats;
 }
 
 function decodeXmlEntities(str) {
@@ -49,26 +75,67 @@ function parseAtomFeed(xmlText, ch) {
     if (!vidMatch || !titleMatch) continue;
     const videoId = vidMatch[1].trim();
     const title = decodeXmlEntities(titleMatch[1].trim());
-    // Skip #shorts titles
     if (/#shorts\b/i.test(title)) continue;
     entries.push({
       id: `yt-${videoId}`,
       videoId,
       title,
       channel: ch.name,
-      pillar: ch.pillar,
-      minAge: ch.minAge,
-      skillBadge: ch.badge,
+      pillar: ch.pillar || "learning",
+      lang: ch.lang || "en",
+      minAge: ch.minAge ?? 0,
+      skillBadge: ch.badge || "Parent Pick",
       published: pubMatch ? pubMatch[1].trim() : "",
     });
   }
   return entries;
 }
 
+async function resolveChannelInput(rawInput) {
+  const trimmed = String(rawInput || "").trim();
+  if (!trimmed) throw new Error("Enter a YouTube channel URL, @handle, or UC channel ID.");
+
+  // Direct UC channel ID
+  if (/^UC[a-zA-Z0-9_-]{20,}$/.test(trimmed)) {
+    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${trimmed}`);
+    if (!res.ok) throw new Error("Could not find a public feed for that channel ID.");
+    const xml = await res.text();
+    const nameMatch = xml.match(/<title>([\s\S]*?)<\/title>/);
+    return { id: trimmed, name: nameMatch ? decodeXmlEntities(nameMatch[1].trim()) : trimmed };
+  }
+
+  // Channel URL with /channel/UC...
+  const directUrlMatch = trimmed.match(/\/channel\/(UC[a-zA-Z0-9_-]{20,})/);
+  if (directUrlMatch) {
+    return resolveChannelInput(directUrlMatch[1]);
+  }
+
+  // Handle or youtube.com/@handle URL
+  let pageUrl = trimmed;
+  if (trimmed.startsWith("@")) {
+    pageUrl = `https://www.youtube.com/${trimmed}`;
+  } else if (!/^https?:\/\//i.test(trimmed)) {
+    pageUrl = `https://www.youtube.com/@${trimmed.replace(/^@/, "")}`;
+  }
+  if (!/^https:\/\/(www\.|m\.)?youtube\.com\//i.test(pageUrl)) {
+    throw new Error("Please enter a youtube.com channel URL, @handle, or UC... ID.");
+  }
+
+  const pageRes = await fetch(pageUrl);
+  if (!pageRes.ok) throw new Error("Could not open that YouTube channel page.");
+  const html = await pageRes.text();
+  const idMatch =
+    html.match(/"externalId":"(UC[a-zA-Z0-9_-]{20,})"/) ||
+    html.match(/<meta itemprop="identifier" content="(UC[a-zA-Z0-9_-]{20,})"/) ||
+    html.match(/"channelId":"(UC[a-zA-Z0-9_-]{20,})"/);
+  if (!idMatch) throw new Error("Could not extract channel ID from that URL.");
+  return resolveChannelInput(idMatch[1]);
+}
+
 let catalogFetchInFlight = null;
 
 async function fetchLiveCatalog(force = false) {
-  const st = await chrome.storage.local.get(["liveCatalog", "liveCatalogUpdatedMs"]);
+  const st = await chrome.storage.local.get(["liveCatalog", "liveCatalogUpdatedMs", "localSettings"]);
   if (
     !force &&
     Array.isArray(st.liveCatalog) &&
@@ -80,9 +147,22 @@ async function fetchLiveCatalog(force = false) {
 
   if (catalogFetchInFlight) return catalogFetchInFlight;
 
+  const customChannels = Array.isArray(st.localSettings?.customChannels) ? st.localSettings.customChannels : [];
+  const allChannels = [
+    ...customChannels.map((c) => ({
+      id: c.id,
+      name: c.name,
+      pillar: c.pillar || "learning",
+      lang: c.lang || "en",
+      minAge: 0,
+      badge: "Parent Pick",
+    })),
+    ...CURATED_CHANNELS,
+  ];
+
   catalogFetchInFlight = (async () => {
     const results = await Promise.allSettled(
-      CURATED_CHANNELS.map(async (ch) => {
+      allChannels.map(async (ch) => {
         const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`);
         if (!res.ok) return [];
         const xml = await res.text();
@@ -94,7 +174,6 @@ async function fetchLiveCatalog(force = false) {
       .filter((r) => r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0)
       .map((r) => r.value);
 
-    // Interleave round-robin across channels so Home has rich variety
     const interleaved = [];
     const seen = new Set();
     const maxLen = perChannel.reduce((m, arr) => Math.max(m, arr.length), 0);
@@ -135,6 +214,7 @@ async function getState() {
     "localSettings",
     "usageToday",
     "blockedToday",
+    "weeklyStats",
     "lastServerTimeUtc",
     "lastSyncMs",
     "capabilityState",
@@ -250,6 +330,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === "RESOLVE_AND_ADD_CHANNEL") {
+    resolveChannelInput(msg.input)
+      .then(async (ch) => {
+        const st = await chrome.storage.local.get(["localSettings"]);
+        const settings = st.localSettings || {};
+        const existing = Array.isArray(settings.customChannels) ? settings.customChannels : [];
+        if (!existing.some((x) => x.id === ch.id)) {
+          existing.unshift({ id: ch.id, name: ch.name, pillar: msg.pillar || "learning", lang: "en" });
+        }
+        await chrome.storage.local.set({ localSettings: { ...settings, customChannels: existing } });
+        const catalog = await fetchLiveCatalog(true);
+        sendResponse({ ok: true, channel: ch, count: catalog.length });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
   if (msg.type === "ADD_WATCH_SECONDS") {
     const secs = Number(msg.seconds || 30);
     chrome.storage.local.get(["usageToday"], async (st) => {
@@ -257,6 +354,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const prev = st.usageToday && st.usageToday.date === key ? st.usageToday : { date: key, minutes: 0 };
       const usageToday = { date: key, minutes: Number((prev.minutes + secs / 60).toFixed(2)) };
       await chrome.storage.local.set({ usageToday });
+      await bumpWeeklyStat({ watchMinutesDelta: secs / 60 });
       sendResponse({ ok: true, usageToday });
     });
     return true;
@@ -274,6 +372,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const mergedItems = [...items, ...(prev.items || [])].slice(0, 15);
       const blockedToday = { date: key, count: prev.count + inc, items: mergedItems };
       await chrome.storage.local.set({ blockedToday });
+      await bumpWeeklyStat({ filteredDelta: inc });
       sendResponse({ ok: true, blockedToday });
     });
     return true;

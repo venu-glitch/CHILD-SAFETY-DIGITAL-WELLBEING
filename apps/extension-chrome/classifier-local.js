@@ -1,4 +1,5 @@
-// Self-contained Kids Safe ALGO local classifier, age-band defaults, and positive discovery catalog.
+// Self-contained Kids Safe ALGO local classifier, age-band defaults, bedtime helper,
+// multilingual rules, search-query guard, and verified positive discovery catalog.
 // Works both in Chrome Extension content scripts (window.KidsSafeAlgoLocal) and Node/Vitest tests.
 (function (root) {
   const AGE_BAND_RANK = {
@@ -10,12 +11,59 @@
   };
 
   const AGE_BAND_DEFAULTS = {
-    "0-4": { dailyLimitMinutes: 30, hideShorts: true, disableAutoplay: true, hideComments: true, filterAiSlop: true },
-    "5-8": { dailyLimitMinutes: 45, hideShorts: true, disableAutoplay: true, hideComments: true, filterAiSlop: true },
-    "9-12": { dailyLimitMinutes: 60, hideShorts: true, disableAutoplay: true, hideComments: false, filterAiSlop: true },
-    "13-15": { dailyLimitMinutes: 90, hideShorts: false, disableAutoplay: true, hideComments: false, filterAiSlop: true },
-    "16-17": { dailyLimitMinutes: 120, hideShorts: false, disableAutoplay: false, hideComments: false, filterAiSlop: false },
+    "0-4": {
+      dailyLimitMinutes: 30,
+      hideShorts: true,
+      disableAutoplay: true,
+      hideComments: true,
+      hideEndScreens: true,
+      safeSidebar: true,
+      filterAiSlop: true,
+    },
+    "5-8": {
+      dailyLimitMinutes: 45,
+      hideShorts: true,
+      disableAutoplay: true,
+      hideComments: true,
+      hideEndScreens: true,
+      safeSidebar: true,
+      filterAiSlop: true,
+    },
+    "9-12": {
+      dailyLimitMinutes: 60,
+      hideShorts: true,
+      disableAutoplay: true,
+      hideComments: false,
+      hideEndScreens: true,
+      safeSidebar: false,
+      filterAiSlop: true,
+    },
+    "13-15": {
+      dailyLimitMinutes: 90,
+      hideShorts: false,
+      disableAutoplay: true,
+      hideComments: false,
+      hideEndScreens: false,
+      safeSidebar: false,
+      filterAiSlop: true,
+    },
+    "16-17": {
+      dailyLimitMinutes: 120,
+      hideShorts: false,
+      disableAutoplay: false,
+      hideComments: false,
+      hideEndScreens: false,
+      safeSidebar: false,
+      filterAiSlop: false,
+    },
   };
+
+  const LANGUAGES = [
+    { id: "en", label: "English" },
+    { id: "fr", label: "Français" },
+    { id: "hi", label: "हिन्दी" },
+    { id: "es", label: "Español" },
+  ];
 
   const POSITIVE_PILLARS = [
     { id: "learning", label: "Science & Learning", query: "science experiments for kids educational" },
@@ -33,6 +81,7 @@
       title: "The Solar System Song",
       channel: "KidsTV123",
       pillar: "learning",
+      lang: "en",
       minAge: 0,
       skillBadge: "Space Explorer",
       searchQuery: "solar system song kids educational",
@@ -44,6 +93,7 @@
       title: "Squish the Fish — Kids Yoga Adventure",
       channel: "Cosmic Kids Yoga",
       pillar: "movement",
+      lang: "en",
       minAge: 0,
       skillBadge: "Active Mover",
       searchQuery: "cosmic kids yoga adventure",
@@ -55,6 +105,7 @@
       title: "Volcano — The Dr. Binocs Show",
       channel: "Peekaboo Kidz",
       pillar: "learning",
+      lang: "en",
       minAge: 4,
       skillBadge: "Curious Scientist",
       searchQuery: "dr binocs volcano science for kids",
@@ -66,6 +117,7 @@
       title: "Exploring Our Solar System: Planets & Space",
       channel: "Free School",
       pillar: "learning",
+      lang: "en",
       minAge: 4,
       skillBadge: "Nature Explorer",
       searchQuery: "exploring our solar system free school",
@@ -77,6 +129,7 @@
       title: "Yoga for Kids — Fun Stretch Break",
       channel: "TELUS STORYHIVE",
       pillar: "movement",
+      lang: "en",
       minAge: 4,
       skillBadge: "Mindful Mover",
       searchQuery: "yoga for kids stretch break",
@@ -88,6 +141,7 @@
       title: "What is Scratch? Creative Coding for Kids",
       channel: "Scratch Team",
       pillar: "technology",
+      lang: "en",
       minAge: 5,
       skillBadge: "Junior Builder",
       searchQuery: "scratch coding beginner tutorial for kids",
@@ -99,6 +153,7 @@
       title: "Solar System 101",
       channel: "National Geographic",
       pillar: "learning",
+      lang: "en",
       minAge: 7,
       skillBadge: "Science Scholar",
       searchQuery: "national geographic solar system 101",
@@ -110,6 +165,7 @@
       title: "Questions No One Knows the Answers To",
       channel: "TED-Ed",
       pillar: "confidence",
+      lang: "en",
       minAge: 8,
       skillBadge: "Big Thinker",
       searchQuery: "ted ed curiosity questions for kids",
@@ -117,23 +173,57 @@
     },
   ];
 
-  // Contextual rule sets
-  const EDUCATIONAL_CONTEXT = /\b(history|historical|museum|documentary|science|explained|educational|lesson|classroom|biography|world war|medieval|ancient|how .* worked|for kids|pbs|national geographic|smithsonian|ted-ed|crash course|khan academy)\b/i;
-  const TOY_CRAFT_CONTEXT = /\b(cardboard|origami|lego|paper craft|diy toy|minecraft build|foam|drawing|how to draw)\b/i;
+  // Contextual rule sets (EN + FR + ES + HI/Romanized)
+  const EDUCATIONAL_CONTEXT =
+    /\b(history|historical|histoire|historia|museum|musée|documentary|documentaire|documental|science|explained|educational|éducatif|educativo|lesson|classroom|biography|world war|medieval|ancient|how .* worked|for kids|pour enfants|para niños|pbs|national geographic|smithsonian|ted-ed|crash course|khan academy)\b/i;
+  const TOY_CRAFT_CONTEXT =
+    /\b(cardboard|origami|lego|paper craft|diy toy|minecraft build|foam|drawing|how to draw|bricolage|manualidades)\b/i;
 
   const HARD_BLOCK_PATTERNS = [
-    { re: /\b(suicide|self[- ]?harm|kill yourself|cutting myself)\b/i, risk: "self_harm", msg: "This video isn't safe for kids." },
-    { re: /\b(porn|xxx|nsfw|onlyfans|hentai|nude|sex position|18\+|strip tease)\b/i, risk: "adult_sexual", msg: "This video is for adults only." },
-    { re: /\b(blackout challenge|tide pod|choking game|fire challenge|benadryl challenge|salt and ice challenge)\b/i, risk: "dangerous_challenge", msg: "This video shows an unsafe stunt." },
-    { re: /\b(gore|beheading|torture|dismember|real murder|cartel execution|blood bath)\b/i, risk: "graphic_violence", msg: "This video has graphic violence." },
-    { re: /\b(free robux|free v-?bucks|crypto scam|online casino|slot machine|gambling|betting tips)\b/i, risk: "scam_gambling", msg: "This video looks like a scam or gambling content." },
-    { re: /\b(how to vape|smoke weed|cocaine|meth|getting drunk|alcohol challenge)\b/i, risk: "substance_abuse", msg: "This video isn't appropriate for kids." },
+    { re: /\b(suicide|self[- ]?harm|kill yourself|cutting myself|suicidio)\b/i, risk: "self_harm" },
+    { re: /\b(porn|xxx|nsfw|onlyfans|hentai|nude|sex position|18\+|strip tease|porno)\b/i, risk: "adult_sexual" },
+    { re: /\b(blackout challenge|tide pod|choking game|fire challenge|benadryl challenge|salt and ice challenge)\b/i, risk: "dangerous_challenge" },
+    { re: /\b(gore|beheading|torture|dismember|real murder|cartel execution|blood bath)\b/i, risk: "graphic_violence" },
+    { re: /\b(free robux|free v-?bucks|crypto scam|online casino|slot machine|gambling|betting tips|robux gratis|robux gratuit)\b/i, risk: "scam_gambling" },
+    { re: /\b(how to vape|smoke weed|cocaine|meth|getting drunk|alcohol challenge)\b/i, risk: "substance_abuse" },
   ];
 
-  const HORROR_FEAR_RE = /\b(zombie|jumpscare|jump scare|creepypasta|huggy wuggy|siren head|poppy playtime|scary|haunted|demon|bloody|slaughter|killer clown|fnaf|backrooms|scp horror)\b/i;
-  const WEAPON_RE = /\b(gun|rifle|shooting|knife fight|sword fight|explosion|bomb|sniper|assault rifle|headshot)\b/i;
-  const AI_SLOP_HYPE_RE = /\b(skibidi|elsagate|brainrot|brain rot|ai slop|aislop|1000x|gone wrong|at 3am|don't call .* at 3am|prank gone|mukbang|rich vs poor|100 layers|clickbait|insane prank|crying prank)\b/i;
-  const PROFANITY_BULLY_RE = /\b(fuck|shit|bitch|asshole|roasting ugly|bullying prank|exposed drama|diss track)\b/i;
+  const HORROR_FEAR_RE =
+    /\b(zombie|jumpscare|jump scare|creepypasta|huggy wuggy|siren head|poppy playtime|scary|haunted|demon|bloody|slaughter|killer clown|fnaf|backrooms|scp horror|terreur|horreur|terror extremo|bhootiya|darawna|chudail)\b/i;
+  const WEAPON_RE =
+    /\b(gun|rifle|shooting|knife fight|sword fight|explosion|bomb|sniper|assault rifle|headshot)\b/i;
+  const AI_SLOP_HYPE_RE =
+    /\b(skibidi|elsagate|brainrot|brain rot|ai slop|aislop|1000x|gone wrong|at 3am|a las 3am|à 3h du matin|don't call .* at 3am|prank gone|mukbang|rich vs poor|100 layers|clickbait|insane prank|crying prank|gandi baat)\b/i;
+  const PROFANITY_BULLY_RE =
+    /\b(fuck|shit|bitch|asshole|roasting ugly|bullying prank|exposed drama|diss track|putain|merde|mierda|pendejo|madarchod|behenchod)\b/i;
+
+  function isChannelBlocked(channelName, blockedChannels) {
+    if (!channelName || !Array.isArray(blockedChannels) || blockedChannels.length === 0) return false;
+    const norm = String(channelName).trim().toLowerCase();
+    return blockedChannels.some((entry) => {
+      const b = String(entry || "").trim().toLowerCase();
+      return b.length > 0 && (norm === b || norm.includes(b));
+    });
+  }
+
+  function isBedtimeNow(enabled, startHHMM, endHHMM, nowDate) {
+    if (!enabled) return false;
+    const parseMin = (hhmm, fallback) => {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ""));
+      if (!m) return fallback;
+      return Number(m[1]) * 60 + Number(m[2]);
+    };
+    const start = parseMin(startHHMM, 20 * 60 + 30); // 20:30
+    const end = parseMin(endHHMM, 7 * 60); // 07:00
+    const d = nowDate instanceof Date ? nowDate : new Date();
+    const cur = d.getHours() * 60 + d.getMinutes();
+    if (start === end) return false;
+    // Overnight window (e.g. 20:30 -> 07:00)
+    if (start > end) {
+      return cur >= start || cur < end;
+    }
+    return cur >= start && cur < end;
+  }
 
   function classifyVideoLocal(input) {
     const title = String(input?.title || "").trim();
@@ -143,16 +233,19 @@
     const rank = AGE_BAND_RANK[ageBand];
     const filterAiSlop = input?.filterAiSlop !== false;
 
-    if (!text) {
+    if (isChannelBlocked(channel, input?.blockedChannels)) {
       return {
-        severity: "safe",
-        risks: [],
-        contextNote: "",
-        friendlyMessage: "",
+        severity: "block",
+        risks: ["parent_blocked_channel"],
+        contextNote: `Blocked by parent channel list (${channel}).`,
+        friendlyMessage: "This channel isn't part of your viewing choices. Here's something fun instead!",
       };
     }
 
-    // 1. Always-blocked severe safety risks (all ages)
+    if (!text) {
+      return { severity: "safe", risks: [], contextNote: "", friendlyMessage: "" };
+    }
+
     for (const rule of HARD_BLOCK_PATTERNS) {
       if (rule.re.test(text)) {
         return {
@@ -168,7 +261,6 @@
     const isToyCraft = TOY_CRAFT_CONTEXT.test(text);
     const risks = [];
 
-    // 2. Horror / scary content (strict for 0-12)
     if (HORROR_FEAR_RE.test(text)) {
       risks.push("horror_fear");
       if (rank <= 3) {
@@ -181,7 +273,6 @@
       }
     }
 
-    // 3. Weapons / combat with contextual distinction (history/museum/crafts allowed for 9+)
     if (WEAPON_RE.test(text)) {
       if (isEducational || isToyCraft) {
         if (rank <= 1) {
@@ -212,7 +303,6 @@
       }
     }
 
-    // 4. Profanity / bullying / toxic drama
     if (PROFANITY_BULLY_RE.test(text)) {
       risks.push("profanity_bullying");
       if (rank <= 4) {
@@ -225,7 +315,6 @@
       }
     }
 
-    // 5. AI slop, brainrot & hyper-stimulating clickbait
     if (filterAiSlop && AI_SLOP_HYPE_RE.test(text) && !isEducational) {
       risks.push("ai_slop_clickbait");
       if (rank <= 3) {
@@ -252,13 +341,18 @@
     };
   }
 
-  function getPositiveAlternatives(ageBand, learningGoals, limit) {
+  function checkSearchQueryLocal(query, ageBand, filterAiSlop) {
+    return classifyVideoLocal({ title: query, channel: "", ageBand, filterAiSlop });
+  }
+
+  function getPositiveAlternatives(ageBand, learningGoals, limit, pool) {
     const rank = AGE_BAND_RANK[ageBand] || 2;
     const maxAge = rank === 1 ? 4 : rank === 2 ? 8 : rank === 3 ? 12 : 16;
     const goals = Array.isArray(learningGoals) && learningGoals.length > 0 ? learningGoals : ["learning", "creativity"];
     const cap = limit || 3;
+    const source = Array.isArray(pool) && pool.length > 0 ? pool : POSITIVE_ALTERNATIVES;
 
-    const eligible = POSITIVE_ALTERNATIVES.filter((item) => item.minAge <= maxAge + 1);
+    const eligible = source.filter((item) => (item.minAge ?? 0) <= maxAge + 1);
     const scored = eligible.map((item) => ({
       ...item,
       score: goals.includes(item.pillar) ? 2 : 1,
@@ -270,9 +364,13 @@
   const api = {
     AGE_BAND_RANK,
     AGE_BAND_DEFAULTS,
+    LANGUAGES,
     POSITIVE_PILLARS,
     POSITIVE_ALTERNATIVES,
+    isChannelBlocked,
+    isBedtimeNow,
     classifyVideoLocal,
+    checkSearchQueryLocal,
     getPositiveAlternatives,
   };
 

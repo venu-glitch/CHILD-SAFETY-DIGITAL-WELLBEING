@@ -18,7 +18,7 @@
       * { box-sizing: border-box; }
       body {
         font-family: system-ui, -apple-system, sans-serif;
-        width: 348px;
+        width: 360px;
         margin: 0;
         padding: 14px;
         background: var(--bg);
@@ -31,11 +31,7 @@
         justify-content: space-between;
         margin-bottom: 12px;
       }
-      .brand {
-        font-weight: 800;
-        font-size: 15px;
-        color: var(--brand);
-      }
+      .brand { font-weight: 800; font-size: 15px; color: var(--brand); }
       .pill {
         font-size: 11px;
         font-weight: 700;
@@ -61,9 +57,9 @@
         color: var(--muted);
         margin-bottom: 6px;
       }
-      input[type="text"], input[type="password"], select {
+      input[type="text"], input[type="password"], input[type="time"], select {
         width: 100%;
-        padding: 8px 10px;
+        padding: 7px 10px;
         border: 1px solid var(--border);
         border-radius: 8px;
         font-size: 13px;
@@ -73,13 +69,13 @@
       }
       .btn {
         width: 100%;
-        padding: 9px 12px;
+        padding: 8px 12px;
         border: 0;
         border-radius: 10px;
         background: var(--brand);
         color: #fff;
         font-weight: 700;
-        font-size: 13px;
+        font-size: 12px;
         cursor: pointer;
       }
       .btn.secondary {
@@ -89,11 +85,7 @@
       }
       .btn.warn { background: var(--warn); color: #fff; }
       .btn.danger { background: #fee2e2; color: var(--danger); }
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .chip {
         padding: 5px 10px;
         border-radius: 999px;
@@ -104,25 +96,16 @@
         font-weight: 600;
         cursor: pointer;
       }
-      .chip.active {
-        background: var(--brand);
-        border-color: var(--brand);
-        color: #fff;
-      }
+      .chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
       .toggle-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 6px 0;
+        padding: 5px 0;
         border-bottom: 1px solid #eef4f0;
       }
       .toggle-row:last-child { border-bottom: 0; }
-      .stats {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 10px;
-      }
+      .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
       .stat {
         background: #f7fbf9;
         border: 1px solid var(--border);
@@ -134,6 +117,26 @@
       .row { display: flex; gap: 8px; }
       .row > * { flex: 1; }
       .muted { color: var(--muted); font-size: 12px; }
+      .tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #eef6f1;
+        border: 1px solid var(--border);
+      }
+      .tag button {
+        border: 0;
+        background: transparent;
+        color: var(--danger);
+        font-weight: 800;
+        cursor: pointer;
+        padding: 0;
+      }
       .toast {
         font-size: 12px;
         padding: 7px 10px;
@@ -174,7 +177,7 @@
     <!-- VIEW 2: PIN-Locked Child Status -->
     <div id="lockedView" class="hidden">
       <div class="card">
-        <div id="lockedChildInfo" style="font-weight:700;font-size:14px;margin-bottom:8px;"></div>
+        <div id="lockedProfileRow" class="chips" style="margin-bottom:10px;"></div>
         <div class="stats">
           <div class="stat">
             <div id="statTimeLeft" class="stat-num">--</div>
@@ -201,34 +204,30 @@
           <button id="lockBtn" class="btn secondary">Lock PIN</button>
         </div>
 
+        <div class="label">Child Profiles</div>
+        <div id="parentProfileChips" class="chips" style="margin-bottom:8px;"></div>
+
         <div class="label">Age Band</div>
         <div id="ageChips" class="chips" style="margin-bottom:10px;"></div>
 
         <div class="label">Positive Learning Goals</div>
         <div id="goalChips" class="chips" style="margin-bottom:10px;"></div>
 
+        <div class="label">Languages</div>
+        <div id="langChips" class="chips" style="margin-bottom:10px;"></div>
+
         <div class="label">Calm YouTube Controls</div>
-        <div class="toggle-row">
-          <span>Hide Shorts & Endless Feeds</span>
-          <input id="tglShorts" type="checkbox" />
-        </div>
-        <div class="toggle-row">
-          <span>Disable Autoplay</span>
-          <input id="tglAutoplay" type="checkbox" />
-        </div>
-        <div class="toggle-row">
-          <span>Hide Comments Section</span>
-          <input id="tglComments" type="checkbox" />
-        </div>
-        <div class="toggle-row">
-          <span>Filter AI Slop & Brainrot</span>
-          <input id="tglSlop" type="checkbox" />
-        </div>
+        <div class="toggle-row"><span>Hide Shorts & Endless Feeds</span><input id="tglShorts" type="checkbox" /></div>
+        <div class="toggle-row"><span>Disable Autoplay</span><input id="tglAutoplay" type="checkbox" /></div>
+        <div class="toggle-row"><span>Hide Comments Section</span><input id="tglComments" type="checkbox" /></div>
+        <div class="toggle-row"><span>Hide End-Screen Video Wall</span><input id="tglEndScreens" type="checkbox" /></div>
+        <div class="toggle-row"><span>Safe Up-Next Sidebar (0–8)</span><input id="tglSafeSidebar" type="checkbox" /></div>
+        <div class="toggle-row"><span>Filter AI Slop & Brainrot</span><input id="tglSlop" type="checkbox" /></div>
       </div>
 
       <div class="card">
-        <div class="label">Daily YouTube Limit</div>
-        <div class="row" style="align-items:center;">
+        <div class="label">Daily Limit & Bedtime Schedule</div>
+        <div class="row" style="align-items:center;margin-bottom:8px;">
           <select id="dailyLimitSelect" style="margin-bottom:0;">
             <option value="15">15 min / day</option>
             <option value="30">30 min / day</option>
@@ -239,12 +238,59 @@
           </select>
           <button id="resetTimerBtn" class="btn secondary" style="width:auto;white-space:nowrap;">Reset Timer</button>
         </div>
+        <div class="toggle-row" style="border-bottom:0;">
+          <span>Bedtime Lock</span>
+          <input id="tglBedtime" type="checkbox" />
+        </div>
+        <div class="row" style="margin-top:4px;">
+          <input id="bedtimeStart" type="time" value="20:30" style="margin-bottom:0;" />
+          <input id="bedtimeEnd" type="time" value="07:00" style="margin-bottom:0;" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label">7-Day Local Parent Digest</div>
+        <div class="stats" style="margin-bottom:0;">
+          <div class="stat">
+            <div id="digestMinutes" class="stat-num">0m</div>
+            <div class="stat-lbl">Watched (7 days)</div>
+          </div>
+          <div class="stat">
+            <div id="digestFiltered" class="stat-num">0</div>
+            <div class="stat-lbl">Filtered (7 days)</div>
+          </div>
+        </div>
       </div>
 
       <div class="card">
         <details>
-          <summary>Filtered Log, Safety Check & Cloud Sync</summary>
+          <summary>Custom Channels, Siblings, Filtered Log & Cloud Sync</summary>
           <div style="margin-top:10px;">
+            <div class="label">Add Child Profile</div>
+            <div class="row" style="margin-bottom:8px;">
+              <input id="newChildName" type="text" placeholder="Sibling name (e.g. Leo)" style="margin-bottom:0;" />
+              <select id="newChildAge" style="margin-bottom:0;max-width:90px;">
+                <option value="0-4">0-4</option>
+                <option value="5-8">5-8</option>
+                <option value="9-12" selected>9-12</option>
+                <option value="13-15">13-15</option>
+                <option value="16-17">16-17</option>
+              </select>
+            </div>
+            <button id="addChildBtn" class="btn secondary" style="margin-bottom:12px;">+ Add Child Profile</button>
+
+            <div class="label">Add Favorite Channel to Safe Home</div>
+            <input id="customChannelInput" type="text" placeholder="youtube.com/@channel or UC... ID" />
+            <button id="addCustomChannelBtn" class="btn secondary" style="margin-bottom:8px;">Add Channel Feed</button>
+            <div id="customChannelsList" class="tag-list"></div>
+
+            <div class="label">Blocked Channels</div>
+            <div class="row" style="margin-bottom:6px;">
+              <input id="blockChannelInput" type="text" placeholder="Channel name to block" style="margin-bottom:0;" />
+              <button id="blockChannelBtn" class="btn secondary" style="width:auto;">Block</button>
+            </div>
+            <div id="blockedChannelsList" class="tag-list"></div>
+
             <div class="label">Recently Filtered Videos</div>
             <div id="filteredLogList" class="muted" style="margin-bottom:12px;">No unsafe videos filtered yet today.</div>
 

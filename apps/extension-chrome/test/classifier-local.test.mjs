@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const local = require("../classifier-local.js");
 
-describe("Kids Safe ALGO Chrome Extension local classifier", () => {
+describe("Kids Safe ALGO Chrome Extension v2.5 local engine", () => {
   it("blocks graphic violence, scams, and horror for ages 5-8", () => {
     const horror = local.classifyVideoLocal({
       title: "Scary Zombie Jumpscare Prank at 3AM",
@@ -44,7 +44,7 @@ describe("Kids Safe ALGO Chrome Extension local classifier", () => {
     expect(toddler.severity).toBe("age_restricted");
   });
 
-  it("filters AI slop & brainrot for kids when enabled", () => {
+  it("filters AI slop, brainrot, and multilingual horror/scam search queries", () => {
     const slop = local.classifyVideoLocal({
       title: "Skibidi Toilet 1000x Brainrot Gone Wrong!",
       ageBand: "5-8",
@@ -52,12 +52,36 @@ describe("Kids Safe ALGO Chrome Extension local classifier", () => {
     });
     expect(slop.severity).toBe("block");
     expect(slop.risks).toContain("ai_slop_clickbait");
+
+    const hiHorror = local.checkSearchQueryLocal("bhootiya chudail story", "5-8", true);
+    expect(hiHorror.severity).toBe("age_restricted");
+
+    const esScam = local.checkSearchQueryLocal("robux gratis 2026", "9-12", true);
+    expect(esScam.severity).toBe("block");
+  });
+
+  it("enforces parent-blocked channels regardless of title", () => {
+    const blocked = local.classifyVideoLocal({
+      title: "Fun Science Experiments",
+      channel: "Noisy Toy Unboxing TV",
+      ageBand: "9-12",
+      blockedChannels: ["Noisy Toy Unboxing"],
+    });
+    expect(blocked.severity).toBe("block");
+    expect(blocked.risks).toContain("parent_blocked_channel");
+  });
+
+  it("evaluates overnight bedtime windows accurately", () => {
+    expect(local.isBedtimeNow(true, "20:30", "07:00", new Date(2026, 0, 1, 21, 15))).toBe(true);
+    expect(local.isBedtimeNow(true, "20:30", "07:00", new Date(2026, 0, 1, 2, 0))).toBe(true);
+    expect(local.isBedtimeNow(true, "20:30", "07:00", new Date(2026, 0, 1, 14, 0))).toBe(false);
+    expect(local.isBedtimeNow(false, "20:30", "07:00", new Date(2026, 0, 1, 22, 0))).toBe(false);
   });
 
   it("returns goal-aligned positive alternatives for blocked videos", () => {
     const alts = local.getPositiveAlternatives("5-8", ["creativity", "movement"], 3);
     expect(alts.length).toBe(3);
-    expect(alts.some((a) => a.pillar === "creativity" || a.pillar === "movement")).toBe(true);
-    expect(alts.every((a) => Boolean(a.searchQuery && a.offlinePrompt))).toBe(true);
+    expect(alts.some((a) => a.pillar === "movement" || a.pillar === "learning")).toBe(true);
+    expect(alts.every((a) => Boolean(a.videoId && a.offlinePrompt))).toBe(true);
   });
 });
