@@ -2,23 +2,268 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>CalmGuard Extension</title>
+    <title>Kids Safe ALGO</title>
     <style>
-      body { font-family: system-ui, sans-serif; width: 290px; padding: 14px; margin: 0; color: #162433; }
-      h3 { margin: 0 0 8px; color: #1f5f5b; }
-      input { width: 100%; box-sizing: border-box; padding: 7px; margin-bottom: 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
-      button { width: 100%; padding: 8px; border: 0; border-radius: 6px; background: #1f5f5b; color: #fff; font-weight: 600; cursor: pointer; }
-      .status { font-size: 12px; color: #475569; margin-top: 8px; }
+      :root {
+        --bg: #f4f9f6;
+        --card: #ffffff;
+        --ink: #143026;
+        --muted: #527061;
+        --brand: #0f7a53;
+        --brand-soft: #e6f6ee;
+        --border: #d6e6dd;
+        --warn: #b45309;
+        --danger: #b91c1c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        width: 348px;
+        margin: 0;
+        padding: 14px;
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 15px;
+        color: var(--brand);
+      }
+      .pill {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .pill.paused { background: #fef3c7; color: var(--warn); }
+      .pill.off { background: #e2e8f0; color: #475569; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 10px;
+      }
+      .label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      input[type="text"], input[type="password"], select {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 13px;
+        margin-bottom: 8px;
+        color: var(--ink);
+        background: #fff;
+      }
+      .btn {
+        width: 100%;
+        padding: 9px 12px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--brand);
+        color: #fff;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn.secondary {
+        background: #eef6f1;
+        color: var(--ink);
+        border: 1px solid var(--border);
+      }
+      .btn.warn { background: var(--warn); color: #fff; }
+      .btn.danger { background: #fee2e2; color: var(--danger); }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .chip.active {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: #fff;
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px solid #eef4f0;
+      }
+      .toggle-row:last-child { border-bottom: 0; }
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .stat {
+        background: #f7fbf9;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      .stat-num { font-size: 16px; font-weight: 800; color: var(--brand); }
+      .stat-lbl { font-size: 11px; color: var(--muted); }
+      .row { display: flex; gap: 8px; }
+      .row > * { flex: 1; }
+      .muted { color: var(--muted); font-size: 12px; }
+      .toast {
+        font-size: 12px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: var(--brand-soft);
+        color: var(--brand);
+        font-weight: 600;
+        margin-top: 8px;
+        display: none;
+      }
+      .toast.error { background: #fee2e2; color: var(--danger); }
+      details summary {
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .hidden { display: none; }
     </style>
   </head>
   <body>
-    <h3>CalmGuard YouTube Adapter</h3>
-    <div id="pair-box">
-      <input id="apiBase" value="http://localhost:4000" placeholder="API URL" />
-      <input id="code" maxlength="6" placeholder="6-digit pairing code" />
-      <button id="pairBtn">Pair Browser</button>
+    <div class="header">
+      <div class="brand">Kids Safe ALGO</div>
+      <span id="statusPill" class="pill off">Setup Needed</span>
     </div>
-    <div id="status" class="status">Not paired yet.</div>
+
+    <!-- VIEW 1: 15-second First-Run Setup -->
+    <div id="setupView" class="card hidden">
+      <div class="label">Quick 15-Second Setup</div>
+      <p class="muted" style="margin:0 0 10px;">Works right on youtube.com — no account or server required.</p>
+      <input id="setupName" type="text" value="Mia" placeholder="Child's name (e.g. Mia)" />
+      <div class="label">Age Band</div>
+      <div id="setupAgeChips" class="chips" style="margin-bottom:10px;"></div>
+      <input id="setupPin" type="password" inputmode="numeric" maxlength="6" placeholder="Create 4-digit Parent PIN (e.g. 1234)" />
+      <button id="setupSaveBtn" class="btn">Turn On Kids Safe YouTube</button>
+    </div>
+
+    <!-- VIEW 2: PIN-Locked Child Status -->
+    <div id="lockedView" class="hidden">
+      <div class="card">
+        <div id="lockedChildInfo" style="font-weight:700;font-size:14px;margin-bottom:8px;"></div>
+        <div class="stats">
+          <div class="stat">
+            <div id="statTimeLeft" class="stat-num">--</div>
+            <div class="stat-lbl">Time left today</div>
+          </div>
+          <div class="stat">
+            <div id="statBlocked" class="stat-num">0</div>
+            <div class="stat-lbl">Filtered today</div>
+          </div>
+        </div>
+        <div class="label">Parent Controls Locked</div>
+        <div class="row">
+          <input id="unlockPinInput" type="password" inputmode="numeric" maxlength="6" placeholder="Parent PIN" style="margin-bottom:0;" />
+          <button id="unlockBtn" class="btn" style="width:auto;padding:0 16px;">Unlock</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: Unlocked Parent Widget -->
+    <div id="parentView" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="pauseToggleBtn" class="btn warn">Pause YouTube</button>
+          <button id="lockBtn" class="btn secondary">Lock PIN</button>
+        </div>
+
+        <div class="label">Age Band</div>
+        <div id="ageChips" class="chips" style="margin-bottom:10px;"></div>
+
+        <div class="label">Positive Learning Goals</div>
+        <div id="goalChips" class="chips" style="margin-bottom:10px;"></div>
+
+        <div class="label">Calm YouTube Controls</div>
+        <div class="toggle-row">
+          <span>Hide Shorts & Endless Feeds</span>
+          <input id="tglShorts" type="checkbox" />
+        </div>
+        <div class="toggle-row">
+          <span>Disable Autoplay</span>
+          <input id="tglAutoplay" type="checkbox" />
+        </div>
+        <div class="toggle-row">
+          <span>Hide Comments Section</span>
+          <input id="tglComments" type="checkbox" />
+        </div>
+        <div class="toggle-row">
+          <span>Filter AI Slop & Brainrot</span>
+          <input id="tglSlop" type="checkbox" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label">Daily YouTube Limit</div>
+        <div class="row" style="align-items:center;">
+          <select id="dailyLimitSelect" style="margin-bottom:0;">
+            <option value="15">15 min / day</option>
+            <option value="30">30 min / day</option>
+            <option value="45">45 min / day</option>
+            <option value="60">60 min / day</option>
+            <option value="90">90 min / day</option>
+            <option value="0">No daily limit</option>
+          </select>
+          <button id="resetTimerBtn" class="btn secondary" style="width:auto;white-space:nowrap;">Reset Timer</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <details>
+          <summary>Test a Video Title & Optional Cloud Sync</summary>
+          <div style="margin-top:10px;">
+            <div class="label">Contextual Safety Check</div>
+            <input id="testTitleInput" type="text" placeholder="e.g. Medieval Castles History or Zombie Prank" />
+            <button id="testTitleBtn" class="btn secondary" style="margin-bottom:8px;">Check Title</button>
+            <div id="testTitleResult" class="muted" style="margin-bottom:12px;"></div>
+
+            <div class="label">Optional Cloud Pairing (6-digit code)</div>
+            <input id="apiBase" type="text" value="http://localhost:4000" placeholder="API URL" />
+            <input id="pairCode" type="text" maxlength="6" placeholder="6-digit pairing code" />
+            <button id="pairBtn" class="btn secondary" style="margin-bottom:10px;">Pair with Family Cloud</button>
+
+            <button id="disableBtn" class="btn danger">Turn Off Protection</button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="classifier-local.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

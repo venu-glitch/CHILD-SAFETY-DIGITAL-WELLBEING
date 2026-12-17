@@ -80,6 +80,12 @@ importers:
         specifier: ^6.1.0
         version: 6.4.6(@types/node@22.20.8)(tsx@4.23.16)
 
+  apps/extension-chrome:
+    devDependencies:
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@22.20.8)(tsx@4.23.16)
+
   apps/parent-web:
     dependencies:
       react:

@@ -1,5 +1,9 @@
 const DEFAULT_API_BASE = "http://localhost:4000";
 
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 async function getState() {
   return chrome.storage.local.get([
     "apiBase",
@@ -8,10 +12,30 @@ async function getState() {
     "signedBundle",
     "activeProfile",
     "devicePaused",
+    "localSettings",
+    "usageToday",
+    "blockedToday",
     "lastServerTimeUtc",
     "lastSyncMs",
     "capabilityState",
   ]);
+}
+
+async function updateBadge() {
+  const st = await getState();
+  const enabled = Boolean(st.localSettings?.enabled);
+  const paused = Boolean(st.localSettings?.paused || st.devicePaused);
+  if (!enabled) {
+    chrome.action.setBadgeText({ text: "" });
+    return;
+  }
+  if (paused) {
+    chrome.action.setBadgeText({ text: "II" });
+    chrome.action.setBadgeBackgroundColor({ color: "#b45309" });
+    return;
+  }
+  chrome.action.setBadgeText({ text: "ON" });
+  chrome.action.setBadgeBackgroundColor({ color: "#0f7a53" });
 }
 
 async function syncPolicyAndHeartbeat() {
@@ -25,18 +49,31 @@ async function syncPolicyAndHeartbeat() {
     });
     if (polRes.status === 401) {
       await chrome.storage.local.set({ capabilityState: "paused", devicePaused: true });
+      await updateBadge();
       return;
     }
     if (polRes.ok) {
       const data = await polRes.json();
+      const currentLocal = st.localSettings || {};
+      const nextLocal = {
+        ...currentLocal,
+        enabled: true,
+        childName: data.active_profile?.display_name || currentLocal.childName || "My Child",
+        ageBand: data.active_profile?.age_band || currentLocal.ageBand || "5-8",
+        hideShorts: data.signed_bundle?.payload?.calm_mode?.hide_shorts ?? currentLocal.hideShorts ?? true,
+        disableAutoplay: data.signed_bundle?.payload?.calm_mode?.disable_autoplay ?? currentLocal.disableAutoplay ?? true,
+        dailyLimitMinutes: data.signed_bundle?.payload?.schedule?.daily_limit_minutes ?? currentLocal.dailyLimitMinutes ?? 45,
+      };
       await chrome.storage.local.set({
         signedBundle: data.signed_bundle,
         activeProfile: data.active_profile,
+        localSettings: nextLocal,
         devicePaused: Boolean(data.device_paused),
         lastServerTimeUtc: data.server_time_utc,
         lastSyncMs: Date.now(),
         capabilityState: data.device_paused ? "paused" : "active",
       });
+      await updateBadge();
     }
 
     await fetch(`${apiBase}/v1/devices/${st.deviceId}/heartbeat`, {
@@ -58,6 +95,17 @@ async function syncPolicyAndHeartbeat() {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("ksa-sync", { periodInMinutes: 1 });
+  updateBadge();
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  updateBadge();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.localSettings || changes.devicePaused)) {
+    updateBadge();
+  }
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -72,42 +120,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
-  if (msg.type === "CLASSIFY_AND_ALTERNATIVES") {
-    getState().then(async (st) => {
-      const apiBase = st.apiBase || DEFAULT_API_BASE;
-      const ageBand = st.activeProfile?.age_band || "5-8";
-      try {
-        const clsRes = await fetch(`${apiBase}/v1/classify`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            title: msg.title || "",
-            channel: msg.channel || "",
-            age_band: ageBand,
-            surface: msg.surface || "watch",
-          }),
-        });
-        const classification = clsRes.ok ? await clsRes.json() : null;
-        let alternatives = [];
-        if (classification && (classification.severity === "block" || classification.severity === "age_restricted")) {
-          const altRes = await fetch(`${apiBase}/v1/discovery/alternatives`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              blocked_title: msg.title || "Video",
-              age_band: ageBand,
-              limit: 3,
-            }),
-          });
-          if (altRes.ok) {
-            const altJson = await altRes.json();
-            alternatives = altJson.alternatives || [];
-          }
-        }
-        sendResponse({ ok: true, classification, alternatives });
-      } catch {
-        sendResponse({ ok: false });
-      }
+  if (msg.type === "ADD_WATCH_SECONDS") {
+    const secs = Number(msg.seconds || 30);
+    chrome.storage.local.get(["usageToday"], async (st) => {
+      const key = todayKey();
+      const prev = st.usageToday && st.usageToday.date === key ? st.usageToday : { date: key, minutes: 0 };
+      const usageToday = { date: key, minutes: Number((prev.minutes + secs / 60).toFixed(2)) };
+      await chrome.storage.local.set({ usageToday });
+      sendResponse({ ok: true, usageToday });
+    });
+    return true;
+  }
+
+  if (msg.type === "INCREMENT_BLOCKED") {
+    const inc = Number(msg.count || 1);
+    chrome.storage.local.get(["blockedToday"], async (st) => {
+      const key = todayKey();
+      const prev = st.blockedToday && st.blockedToday.date === key ? st.blockedToday : { date: key, count: 0 };
+      const blockedToday = { date: key, count: prev.count + inc };
+      await chrome.storage.local.set({ blockedToday });
+      sendResponse({ ok: true, blockedToday });
     });
     return true;
   }
@@ -116,17 +148,21 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     getState().then(async (st) => {
       if (!st.deviceToken || !st.activeProfile) return sendResponse({ ok: false });
       const apiBase = st.apiBase || DEFAULT_API_BASE;
-      const res = await fetch(`${apiBase}/v1/approval-requests`, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-device-token": st.deviceToken },
-        body: JSON.stringify({
-          profile_id: st.activeProfile.id,
-          dimension: msg.dimension || "channel",
-          resource_reference: msg.resource,
-          minimal_context: msg.context || "Requested from YouTube Web",
-        }),
-      });
-      sendResponse({ ok: res.ok });
+      try {
+        const res = await fetch(`${apiBase}/v1/approval-requests`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-device-token": st.deviceToken },
+          body: JSON.stringify({
+            profile_id: st.activeProfile.id,
+            dimension: msg.dimension || "channel",
+            resource_reference: msg.resource,
+            minimal_context: msg.context || "Requested from YouTube Web",
+          }),
+        });
+        sendResponse({ ok: res.ok });
+      } catch {
+        sendResponse({ ok: false });
+      }
     });
     return true;
   }

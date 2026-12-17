@@ -1,0 +1,12 @@
+{
+  "name": "@csdw/extension-chrome",
+  "version": "2.2.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/package-zip.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}
