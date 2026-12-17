@@ -53,6 +53,7 @@ export default function App() {
   const [breakPrompt, setBreakPrompt] = useState("");
   const [focusedIdx, setFocusedIdx] = useState(0);
   const [playing, setPlaying] = useState<TvItem | null>(null);
+  const [blockedItem, setBlockedItem] = useState<{ item: TvItem; decision: string; message: string } | null>(null);
 
   const [pinTarget, setPinTarget] = useState<BoundProfile | null>(null);
   const [pin, setPin] = useState("");
@@ -107,11 +108,12 @@ export default function App() {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (document.activeElement?.tagName === "INPUT") return;
-      if (e.key === "Escape" && playing) {
+      if (e.key === "Escape" && (playing || blockedItem)) {
         setPlaying(null);
+        setBlockedItem(null);
         return;
       }
-      if (playing || filteredItems.length === 0) return;
+      if (playing || blockedItem || filteredItems.length === 0) return;
 
       if (e.key === "ArrowRight") {
         e.preventDefault();
@@ -127,12 +129,63 @@ export default function App() {
         setFocusedIdx((i) => Math.max(0, i - 3));
       } else if (e.key === "Enter") {
         const target = filteredItems[focusedIdx];
-        if (target) setPlaying(target);
+        if (target) openTvVideo(target);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [filteredItems, focusedIdx, playing]);
+  }, [filteredItems, focusedIdx, playing, blockedItem, activeProfile, deviceToken]);
+
+  async function openTvVideo(item: TvItem) {
+    if (!deviceToken || !activeProfile) return;
+    setBlockedItem(null);
+    const res = await fetch(`${API_BASE}/v1/decisions/evaluate`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-device-token": deviceToken },
+      body: JSON.stringify({
+        profile_id: activeProfile.id,
+        input: {
+          platform: "android_tv",
+          surface: "watch",
+          channel_id: item.channel_id,
+          video_id: item.id,
+          topics: [item.pillar],
+          is_educational: true,
+          now_utc: new Date().toISOString(),
+          local_hour: new Date().getHours(),
+          minutes_used_today: 0,
+        },
+      }),
+    });
+    const data = await res.json();
+    if (data.result?.decision === "allow") {
+      setPlaying(item);
+    } else {
+      setPlaying(null);
+      setBlockedItem({
+        item,
+        decision: data.result?.decision ?? "hold_for_parent",
+        message: "This video isn't on your approved TV list yet — ask a parent to unlock it!",
+      });
+    }
+  }
+
+  async function askParentTv(item: TvItem) {
+    if (!deviceToken || !activeProfile) return;
+    const res = await fetch(`${API_BASE}/v1/approval-requests`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-device-token": deviceToken },
+      body: JSON.stringify({
+        profile_id: activeProfile.id,
+        dimension: "channel",
+        resource_reference: item.channel_id,
+        minimal_context: `${activeProfile.display_name} asked to watch "${item.title}" on Living Room TV`,
+      }),
+    });
+    if (res.ok) {
+      setStatus("Asked your parent! They can allow it from their Parent Widget.");
+    }
+  }
 
   useEffect(() => {
     cardRefs.current[focusedIdx]?.focus();
@@ -260,7 +313,24 @@ export default function App() {
         </div>
       )}
 
-      {playing ? (
+      {blockedItem ? (
+        <div className="tv-setup" style={{ margin: "24px auto" }}>
+          <div className="tv-badge">Parent Approval Needed</div>
+          <h1>{blockedItem.item.title}</h1>
+          <p>{blockedItem.message}</p>
+          <div className="tv-pair-row">
+            {blockedItem.decision === "hold_for_parent" && (
+              <button className="tv-btn primary" onClick={() => askParentTv(blockedItem.item)}>
+                Ask Parent to Unlock
+              </button>
+            )}
+            <button className="tv-btn" onClick={() => { setBlockedItem(null); setStatus(null); }}>
+              ← Back to Shelf (Esc)
+            </button>
+          </div>
+          {status && <div className="tv-activity" style={{ marginTop: 14 }}>{status}</div>}
+        </div>
+      ) : playing ? (
         <div className="tv-player-stage">
           <div className="tv-player-top">
             <div>
@@ -311,7 +381,7 @@ export default function App() {
                 ref={(el) => { cardRefs.current[idx] = el; }}
                 className={`tv-card ${idx === focusedIdx ? "focused" : ""}`}
                 onFocus={() => setFocusedIdx(idx)}
-                onClick={() => setPlaying(it)}
+                onClick={() => openTvVideo(it)}
               >
                 <div className="tv-card-tag">{it.skill_badge} · {it.duration_minutes}m</div>
                 <div className="tv-card-title">{it.title}</div>

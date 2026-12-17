@@ -1819,10 +1819,13 @@ export function buildApp(config: AppConfig): FastifyInstance {
       })
       .parse(req.body);
 
+    const playableCatalog = CURATED_KIDS_CATALOG.filter(
+      (c) => c.channel_id !== "UC_SCISHOW_KIDS"
+    );
     const alternatives = findSafeAlternatives({
       blocked_title: body.blocked_title,
       blocked_video_id: body.blocked_video_id,
-      catalog: CURATED_KIDS_CATALOG,
+      catalog: playableCatalog,
       age_band: body.age_band,
       learning_goals: body.learning_goals,
       limit: body.limit,
