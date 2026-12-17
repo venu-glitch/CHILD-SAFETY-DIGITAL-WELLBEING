@@ -249,4 +249,49 @@ describe("CSDW Production API End-to-End Integration", () => {
     });
     expect(list.json().profiles.length).toBe(1);
   });
+
+  it("classifies content contextually and serves Positive Discovery feed + safe alternatives", async () => {
+    const zombieRes = await app.inject({
+      method: "POST",
+      url: "/v1/classify",
+      payload: {
+        title: "Scary Zombie Jumpscare Blood Prank",
+        age_band: "5-8",
+      },
+    });
+    expect(zombieRes.statusCode).toBe(200);
+    expect(zombieRes.json().severity).toBe("block");
+
+    const historyRes = await app.inject({
+      method: "POST",
+      url: "/v1/classify",
+      payload: {
+        title: "How Medieval Castles & Shields Worked — Museum History Explained",
+        age_band: "9-12",
+      },
+    });
+    expect(historyRes.statusCode).toBe(200);
+    expect(historyRes.json().severity).toBe("safe");
+
+    const feedRes = await app.inject({
+      method: "GET",
+      url: "/v1/discovery/feed?age_band=5-8&goals=learning,creativity,confidence&limit=5",
+    });
+    expect(feedRes.statusCode).toBe(200);
+    const feed = feedRes.json();
+    expect(feed.items.length).toBeGreaterThanOrEqual(3);
+    expect(feed.healthy_break_prompt.length).toBeGreaterThan(10);
+
+    const altRes = await app.inject({
+      method: "POST",
+      url: "/v1/discovery/alternatives",
+      payload: {
+        blocked_title: "Scary Zombie Jumpscare Blood Prank",
+        age_band: "5-8",
+        limit: 3,
+      },
+    });
+    expect(altRes.statusCode).toBe(200);
+    expect(altRes.json().alternatives.length).toBe(3);
+  });
 });

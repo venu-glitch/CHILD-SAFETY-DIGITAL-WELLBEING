@@ -1,7 +1,95 @@
 import { z } from "zod";
 
-export const AgeBandSchema = z.enum(["4-7", "8-12", "13-16"]);
+export const AgeBandSchema = z.enum([
+  "0-4",
+  "5-8",
+  "9-12",
+  "13-15",
+  "16-17",
+  // Legacy CalmGuard bands kept for backward compatibility
+  "4-7",
+  "8-12",
+  "13-16",
+]);
 export type AgeBand = z.infer<typeof AgeBandSchema>;
+
+export const KIDS_SAFE_AGE_BANDS = ["0-4", "5-8", "9-12", "13-15", "16-17"] as const;
+export type KidsSafeAgeBand = (typeof KIDS_SAFE_AGE_BANDS)[number];
+
+export const ContentSeveritySchema = z.enum(["safe", "caution", "age_restricted", "block"]);
+export type ContentSeverity = z.infer<typeof ContentSeveritySchema>;
+
+export const PositivePillarSchema = z.enum([
+  "learning",
+  "creativity",
+  "confidence",
+  "movement",
+  "tech",
+]);
+export type PositivePillar = z.infer<typeof PositivePillarSchema>;
+
+export const ContentDimensionScoresSchema = z.object({
+  age_suitability: z.number().min(0).max(100),
+  educational_value: z.number().min(0).max(100),
+  violence_disturbing: z.number().min(0).max(100),
+  language_profanity: z.number().min(0).max(100),
+  themes_context: z.number().min(0).max(100),
+  emotional_intensity: z.number().min(0).max(100),
+  behavioural_influence: z.number().min(0).max(100),
+  misinformation: z.number().min(0).max(100),
+  commercial_influence: z.number().min(0).max(100),
+  privacy_safety: z.number().min(0).max(100),
+});
+export type ContentDimensionScores = z.infer<typeof ContentDimensionScoresSchema>;
+
+export const ContentClassificationInputSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().default(""),
+  channel: z.string().default(""),
+  tags: z.array(z.string()).default([]),
+  captions: z.string().default(""),
+  age_band: AgeBandSchema.default("5-8"),
+  surface: z.enum(["watch", "shorts", "search", "home", "related"]).default("watch"),
+});
+export type ContentClassificationInput = z.infer<typeof ContentClassificationInputSchema>;
+
+export const ContentClassificationResultSchema = z.object({
+  severity: ContentSeveritySchema,
+  recommended_min_age: z.number().int().min(0).max(18),
+  educational_score: z.number().min(0).max(100),
+  positive_pillars: z.array(PositivePillarSchema),
+  dimensions: ContentDimensionScoresSchema,
+  matched_risks: z.array(z.string()),
+  context_note: z.string(),
+  confidence: z.number().min(0).max(1),
+  friendly_child_message: z.string(),
+  classifier_stage: z.enum(["stage1_deterministic", "stage2_captions", "stage3_multimodal"]),
+});
+export type ContentClassificationResult = z.infer<typeof ContentClassificationResultSchema>;
+
+export const DiscoveryCatalogItemSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  channel: z.string().min(1),
+  channel_id: z.string().min(1),
+  video_id: z.string().min(1),
+  youtube_embed_id: z.string().optional(),
+  description: z.string().default(""),
+  pillar: PositivePillarSchema,
+  topics: z.array(z.string()).default([]),
+  min_age: z.number().int().min(0).max(17).default(4),
+  max_age: z.number().int().min(1).max(18).default(17),
+  difficulty: z.enum(["starter", "explorer", "builder"]).default("starter"),
+  duration_minutes: z.number().int().min(1).max(60).default(5),
+  language: z.string().default("English"),
+  skill_badge: z.string().default("Curiosity"),
+  offline_activity: z.string().default("Tell someone one cool fact you just learned!"),
+  safety_categories: z.array(z.string()).default([]),
+  disclosed_ai: z.boolean().default(false),
+  surface: z.enum(["watch", "shorts"]).default("watch"),
+  source: z.enum(["curated", "youtube_api"]).default("curated"),
+});
+export type DiscoveryCatalogItem = z.infer<typeof DiscoveryCatalogItemSchema>;
 
 export const AccessModeSchema = z.enum(["strict", "guided", "flexible"]);
 export type AccessMode = z.infer<typeof AccessModeSchema>;
@@ -218,9 +306,29 @@ export const EvaluationResultSchema = z.object({
 });
 export type EvaluationResult = z.infer<typeof EvaluationResultSchema>;
 
+export function ageBandBounds(ageBand: AgeBand): { min: number; max: number; tier: 1 | 2 | 3 | 4 | 5 } {
+  switch (ageBand) {
+    case "0-4":
+      return { min: 0, max: 4, tier: 1 };
+    case "4-7":
+    case "5-8":
+      return { min: 5, max: 8, tier: 2 };
+    case "8-12":
+    case "9-12":
+      return { min: 9, max: 12, tier: 3 };
+    case "13-15":
+    case "13-16":
+      return { min: 13, max: 15, tier: 4 };
+    case "16-17":
+      return { min: 16, max: 17, tier: 5 };
+  }
+}
+
 export function defaultAiOriginPolicyForAgeBand(ageBand: AgeBand): AiOriginPolicy {
   switch (ageBand) {
+    case "0-4":
     case "4-7":
+    case "5-8":
       return {
         disclosed_ai_action: "hold_for_parent",
         allow_approved_educational_exceptions: true,
@@ -228,13 +336,16 @@ export function defaultAiOriginPolicyForAgeBand(ageBand: AgeBand): AiOriginPolic
         show_origin_labels: true,
       };
     case "8-12":
+    case "9-12":
       return {
         disclosed_ai_action: "hold_for_parent",
         allow_approved_educational_exceptions: true,
         block_synthetic_spam_reputation: true,
         show_origin_labels: true,
       };
+    case "13-15":
     case "13-16":
+    case "16-17":
       return {
         disclosed_ai_action: "warn",
         allow_approved_educational_exceptions: true,
@@ -246,11 +357,16 @@ export function defaultAiOriginPolicyForAgeBand(ageBand: AgeBand): AiOriginPolic
 
 export function defaultAccessModeForAgeBand(ageBand: AgeBand): AccessMode {
   switch (ageBand) {
+    case "0-4":
     case "4-7":
+    case "5-8":
       return "strict";
     case "8-12":
+    case "9-12":
       return "guided";
+    case "13-15":
     case "13-16":
+    case "16-17":
       return "flexible";
   }
 }

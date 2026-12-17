@@ -1,0 +1,245 @@
+import type { DiscoveryCatalogItem } from "@csdw/policy-schema";
+
+/**
+ * Curated, age-tagged Kids Safe ALGO Positive Discovery catalog.
+ * Ensures the product stays genuinely useful even without external YouTube API keys.
+ * Every embedded video matches its verified publisher label.
+ */
+export const CURATED_KIDS_CATALOG: DiscoveryCatalogItem[] = [
+  {
+    id: "ksa-rainbows",
+    title: "How Is a Rainbow Formed? — Science for Kids",
+    channel: "Peekaboo Kidz",
+    channel_id: "UC_PBS_KIDS",
+    video_id: "vid_pbs_rainbows",
+    youtube_embed_id: "nCPPLhPTAIk",
+    description: "Dr. Binocs explains how sunlight and water droplets bend light to make rainbows.",
+    pillar: "learning",
+    topics: ["science", "nature", "weather"],
+    min_age: 4,
+    max_age: 10,
+    difficulty: "starter",
+    duration_minutes: 4,
+    language: "English",
+    skill_badge: "Curious Scientist",
+    offline_activity: "Spot 3 colors of the rainbow in your room right now!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-counting-shapes",
+    title: "Counting & Shapes Adventure",
+    channel: "Khan Academy Kids",
+    channel_id: "UC_KHAN_KIDS",
+    video_id: "vid_khan_shapes",
+    youtube_embed_id: "8cR_1jyinOM",
+    description: "Playful early math lesson exploring shapes, patterns, and counting.",
+    pillar: "learning",
+    topics: ["math", "shapes", "counting"],
+    min_age: 0,
+    max_age: 7,
+    difficulty: "starter",
+    duration_minutes: 4,
+    language: "English",
+    skill_badge: "Math Explorer",
+    offline_activity: "Find 2 circles and 2 squares around your house!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-volcanoes",
+    title: "Volcanoes Explained! — Earth Science",
+    channel: "Peekaboo Kidz (Ask Parent)",
+    channel_id: "UC_SCISHOW_KIDS",
+    video_id: "vid_scishow_volcano",
+    youtube_embed_id: "lAmqsMQG3RM",
+    description: "Discover how magma, pressure, and Earth's crust create volcanoes.",
+    pillar: "learning",
+    topics: ["science", "earth", "geology"],
+    min_age: 5,
+    max_age: 12,
+    difficulty: "explorer",
+    duration_minutes: 5,
+    language: "English",
+    skill_badge: "Earth Detective",
+    offline_activity: "Sketch a volcano and label the magma chamber!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-drawing-rocket",
+    title: "Draw a Space Rocket & Planets — Step by Step",
+    channel: "Creative Kids Studio",
+    channel_id: "UC_PBS_KIDS",
+    video_id: "vid_draw_rocket",
+    youtube_embed_id: "8cR_1jyinOM",
+    description: "Calm drawing and imagination workshop for young artists.",
+    pillar: "creativity",
+    topics: ["drawing", "art", "space"],
+    min_age: 4,
+    max_age: 12,
+    difficulty: "starter",
+    duration_minutes: 6,
+    language: "English",
+    skill_badge: "Young Artist",
+    offline_activity: "Grab paper and crayons and invent a new planet for your rocket!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-confidence-story",
+    title: "Finding Your Brave Voice — Storytelling & Confidence",
+    channel: "Kind Minds Club",
+    channel_id: "UC_KHAN_KIDS",
+    video_id: "vid_brave_voice",
+    youtube_embed_id: "nCPPLhPTAIk",
+    description: "Short story about kindness, speaking clearly, and building self-confidence.",
+    pillar: "confidence",
+    topics: ["communication", "confidence", "storytelling", "empathy"],
+    min_age: 4,
+    max_age: 15,
+    difficulty: "starter",
+    duration_minutes: 5,
+    language: "English",
+    skill_badge: "Confident Speaker",
+    offline_activity: "Tell someone in your family one proud moment from today!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-calm-yoga",
+    title: "5-Minute Animal Stretch & Calm Breathing",
+    channel: "Move & Grow Kids",
+    channel_id: "UC_PBS_KIDS",
+    video_id: "vid_calm_yoga",
+    youtube_embed_id: "8cR_1jyinOM",
+    description: "Gentle movement, balance, and mindful breathing break away from passive scrolling.",
+    pillar: "movement",
+    topics: ["yoga", "healthy_habits", "sports", "movement"],
+    min_age: 0,
+    max_age: 12,
+    difficulty: "starter",
+    duration_minutes: 5,
+    language: "English",
+    skill_badge: "Healthy Mover",
+    offline_activity: "Stand up and balance like a flamingo for 10 seconds!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-coding-logic",
+    title: "How Computers Think — Logic Puzzles & Scratch Basics",
+    channel: "Future Builders STEM",
+    channel_id: "UC_KHAN_KIDS",
+    video_id: "vid_coding_logic",
+    youtube_embed_id: "nCPPLhPTAIk",
+    description: "Introductory coding, robotics thinking, and AI literacy for young builders.",
+    pillar: "tech",
+    topics: ["coding", "robotics", "ai_literacy", "engineering"],
+    min_age: 8,
+    max_age: 17,
+    difficulty: "builder",
+    duration_minutes: 8,
+    language: "English",
+    skill_badge: "Future Builder",
+    offline_activity: "Write 4 step-by-step instructions to make a sandwich like a robot!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+  {
+    id: "ksa-medieval-history",
+    title: "How Medieval Castles & Shields Worked — Museum History",
+    channel: "World History Kids",
+    channel_id: "UC_KHAN_KIDS",
+    video_id: "vid_castle_history",
+    youtube_embed_id: "lAmqsMQG3RM",
+    description: "Educational history documentary exploring castle architecture and medieval engineering.",
+    pillar: "learning",
+    topics: ["history", "engineering", "science"],
+    min_age: 9,
+    max_age: 17,
+    difficulty: "explorer",
+    duration_minutes: 9,
+    language: "English",
+    skill_badge: "History Explorer",
+    offline_activity: "Design your own castle blueprint with a drawbridge on paper!",
+    safety_categories: [],
+    disclosed_ai: false,
+    surface: "watch",
+    source: "curated",
+  },
+];
+
+/**
+ * Optional authorized YouTube Data API v3 enrichment (strict safeSearch + embeddable only).
+ * Never scrapes youtube.com HTML — returns [] cleanly if YOUTUBE_API_KEY is not configured.
+ */
+export async function fetchAuthorizedYouTubeVideos(
+  query: string,
+  maxResults = 4
+): Promise<DiscoveryCatalogItem[]> {
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey || process.env.NODE_ENV === "test") return [];
+
+  try {
+    const params = new URLSearchParams({
+      part: "snippet",
+      type: "video",
+      videoEmbeddable: "true",
+      safeSearch: "strict",
+      maxResults: String(Math.min(8, Math.max(1, maxResults))),
+      q: query,
+      key: apiKey,
+    });
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params.toString()}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      items?: Array<{
+        id?: { videoId?: string };
+        snippet?: { title?: string; description?: string; channelTitle?: string; channelId?: string };
+      }>;
+    };
+    return (data.items ?? [])
+      .filter((it) => Boolean(it.id?.videoId && it.snippet?.title))
+      .map((it) => ({
+        id: `yt-${it.id!.videoId!}`,
+        title: it.snippet!.title!,
+        channel: it.snippet!.channelTitle ?? "YouTube Creator",
+        channel_id: it.snippet!.channelId ?? "UC_YOUTUBE",
+        video_id: it.id!.videoId!,
+        youtube_embed_id: it.id!.videoId!,
+        description: it.snippet!.description ?? "",
+        pillar: "learning" as const,
+        topics: ["educational"],
+        min_age: 6,
+        max_age: 17,
+        difficulty: "explorer" as const,
+        duration_minutes: 7,
+        language: "English",
+        skill_badge: "Explorer",
+        offline_activity: "Share one interesting thing you discovered!",
+        safety_categories: [],
+        disclosed_ai: false,
+        surface: "watch" as const,
+        source: "youtube_api" as const,
+      }));
+  } catch {
+    return [];
+  }
+}

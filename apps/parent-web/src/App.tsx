@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { apiRequest } from "./api";
 
+type AgeBand = "0-4" | "5-8" | "9-12" | "13-15" | "16-17" | "4-7" | "8-12" | "13-16";
+
 interface Profile {
   id: string;
   display_name: string;
-  age_band: "4-7" | "8-12" | "13-16";
+  age_band: AgeBand;
   access_mode: "strict" | "guided" | "flexible";
 }
 
 interface PolicyConfig {
-  age_band: "4-7" | "8-12" | "13-16";
+  age_band: AgeBand;
   access_mode: "strict" | "guided" | "flexible";
   blocked_categories: string[];
   approved_topics: string[];
@@ -52,10 +54,25 @@ interface Device {
   status: string;
 }
 
+interface ClassifyResult {
+  severity: "safe" | "caution" | "age_restricted" | "block";
+  recommended_min_age: number;
+  educational_score: number;
+  context_note: string;
+}
+
+const LEARNING_PILLARS = [
+  { id: "learning", label: "Learning" },
+  { id: "creativity", label: "Creativity" },
+  { id: "confidence", label: "Confidence" },
+  { id: "movement", label: "Movement" },
+  { id: "tech", label: "Tech & Coding" },
+] as const;
+
 const MODE_HINTS: Record<"strict" | "guided" | "flexible", string> = {
   strict: "Only parent-approved channels. Everything else asks you first.",
-  guided: "Safe topics allowed automatically; unverified videos ask you.",
-  flexible: "Broader teen access with safety filters and calm limits.",
+  guided: "Safe topics & positive discovery allowed; unverified videos ask you.",
+  flexible: "Broader teen access with contextual safety filters and calm limits.",
 };
 
 export default function App() {
@@ -63,11 +80,9 @@ export default function App() {
   const [familyName, setFamilyName] = useState("My Family");
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
 
-  // Auth
   const [email, setEmail] = useState("parent@maplefamily.ca");
   const [password, setPassword] = useState("Password123!");
 
-  // Widget state
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
   const [policy, setPolicy] = useState<PolicyConfig | null>(null);
@@ -75,11 +90,13 @@ export default function App() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Collapsible "More" drawer
   const [showMore, setShowMore] = useState(false);
   const [newKidName, setNewKidName] = useState("");
-  const [newKidBand, setNewKidBand] = useState<"4-7" | "8-12" | "13-16">("4-7");
+  const [newKidBand, setNewKidBand] = useState<AgeBand>("5-8");
   const [pairCode, setPairCode] = useState<string | null>(null);
+
+  const [checkTitle, setCheckTitle] = useState("");
+  const [checkResult, setCheckResult] = useState<ClassifyResult | null>(null);
 
   function notify(text: string, err = false) {
     setToast({ text, err });
@@ -127,7 +144,6 @@ export default function App() {
     if (token && selectedId) loadPolicy(selectedId, token);
   }, [token, selectedId]);
 
-  // Poll every 8s for new child requests so approvals appear automatically
   useEffect(() => {
     if (!token) return;
     const id = setInterval(() => refresh(token), 8000);
@@ -205,7 +221,7 @@ export default function App() {
       setNewKidName("");
       await refresh(token);
       setSelectedId(res.profile.id);
-      notify(`Added ${res.profile.display_name}`);
+      notify(`Added ${res.profile.display_name} (Ages ${newKidBand})`);
     } catch (e) {
       notify((e as Error).message, true);
     }
@@ -226,6 +242,23 @@ export default function App() {
     }
   }
 
+  async function handleClassifyTest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!checkTitle.trim()) return;
+    try {
+      const res = await apiRequest<ClassifyResult>("/v1/classify", {
+        method: "POST",
+        body: {
+          title: checkTitle.trim(),
+          age_band: activeKid?.age_band ?? "5-8",
+        },
+      });
+      setCheckResult(res);
+    } catch (err) {
+      notify((err as Error).message, true);
+    }
+  }
+
   async function handleExport() {
     if (!token) return;
     const data = await apiRequest<unknown>("/v1/privacy/export", { token });
@@ -233,7 +266,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "calmguard-family-data.json";
+    a.download = "kids-safe-algo-family-data.json";
     a.click();
     URL.revokeObjectURL(url);
     notify("Privacy export downloaded");
@@ -244,10 +277,10 @@ export default function App() {
       <div className="widget">
         <div className="w-header">
           <div className="brand-row">
-            <div className="logo-dot">C</div>
+            <div className="logo-dot">K</div>
             <div>
-              <div className="brand-title">CalmGuard</div>
-              <div className="brand-sub">Simple family screen safety</div>
+              <div className="brand-title">Kids Safe ALGO</div>
+              <div className="brand-sub">A safer feed. A smarter childhood.</div>
             </div>
           </div>
         </div>
@@ -270,13 +303,25 @@ export default function App() {
   const aiFiltered =
     policy ? policy.ai_origin_policy.block_synthetic_spam_reputation || policy.ai_origin_policy.disclosed_ai_action !== "allow" : true;
 
+  function togglePillar(pillarId: string) {
+    if (!policy) return;
+    const exists = policy.approved_topics.includes(pillarId);
+    const nextTopics = exists
+      ? policy.approved_topics.filter((t) => t !== pillarId)
+      : [...policy.approved_topics, pillarId];
+    updatePolicy(
+      { ...policy, approved_topics: nextTopics.length > 0 ? nextTopics : ["learning"] },
+      exists ? `Removed ${pillarId} goal` : `Added ${pillarId} goal`
+    );
+  }
+
   return (
     <div className="widget">
       <div className="w-header">
         <div className="brand-row">
-          <div className="logo-dot">C</div>
+          <div className="logo-dot">K</div>
           <div>
-            <div className="brand-title">CalmGuard</div>
+            <div className="brand-title">Kids Safe ALGO</div>
             <div className="brand-sub">{familyName} · {activeDevices.length} device{activeDevices.length === 1 ? "" : "s"}</div>
           </div>
         </div>
@@ -328,6 +373,23 @@ export default function App() {
             ))}
           </div>
           <div className="mode-hint">{MODE_HINTS[policy.access_mode]}</div>
+
+          <div className="section-label">Positive Learning Goals</div>
+          <div className="kids-strip" style={{ flexWrap: "wrap" }}>
+            {LEARNING_PILLARS.map((pillar) => {
+              const on = policy.approved_topics.includes(pillar.id);
+              return (
+                <button
+                  key={pillar.id}
+                  className={`kid-chip ${on ? "active" : ""}`}
+                  style={{ fontSize: 12, padding: "5px 10px" }}
+                  onClick={() => togglePillar(pillar.id)}
+                >
+                  {on ? "✓ " : "+ "}{pillar.label}
+                </button>
+              );
+            })}
+          </div>
 
           <div className="section-label">Calm Controls</div>
           <div className="toggle-list">
@@ -433,15 +495,35 @@ export default function App() {
       )}
 
       <button className="drawer-toggle" onClick={() => setShowMore(!showMore)}>
-        {showMore ? "Hide Devices & Family Settings" : "Devices, Add Child & Privacy"}
+        {showMore ? "Hide Devices, Safety Check & Privacy" : "Devices, Safety Check, Add Child & Privacy"}
       </button>
 
       {showMore && (
         <div className="drawer">
+          <form className="mini-card" onSubmit={handleClassifyTest} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="toggle-title">Contextual Video Safety Check</div>
+            <div className="toggle-desc">Test how age-aware rules evaluate any title (e.g. history vs. zombie horror)</div>
+            <div className="btn-row">
+              <input
+                className="input"
+                placeholder="e.g. Medieval Castles History"
+                value={checkTitle}
+                onChange={(e) => setCheckTitle(e.target.value)}
+              />
+              <button className="btn small" type="submit" style={{ flex: "none" }}>Check</button>
+            </div>
+            {checkResult && (
+              <div className="toggle-desc" style={{ background: "#f2f8f5", padding: 8, borderRadius: 8 }}>
+                <strong>{checkResult.severity.toUpperCase()}</strong> · Min age {checkResult.recommended_min_age}+ · Edu {checkResult.educational_score}/100
+                <div>{checkResult.context_note}</div>
+              </div>
+            )}
+          </form>
+
           <div className="mini-card">
             <div className="toggle-title" style={{ marginBottom: 6 }}>Pair a Kids Device</div>
             <div className="toggle-desc" style={{ marginBottom: 8 }}>
-              Native mobile YouTube filtering is unsupported by iOS/Android — kids watch safely in CalmGuard Kids.
+              Native mobile YouTube filtering is unsupported by iOS/Android — kids watch safely in Kids Safe ALGO Player.
             </div>
             <button className="btn small" style={{ width: "100%" }} onClick={handlePairCode}>
               Get 6-Digit Pairing Code
@@ -450,13 +532,15 @@ export default function App() {
           </div>
 
           <form className="mini-card" onSubmit={handleAddChild} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="toggle-title">Add Child</div>
+            <div className="toggle-title">Add Child (5 Age Groups)</div>
             <input className="input" placeholder="Child's name" value={newKidName} onChange={(e) => setNewKidName(e.target.value)} required />
             <div className="btn-row">
-              <select className="input" value={newKidBand} onChange={(e) => setNewKidBand(e.target.value as "4-7" | "8-12" | "13-16")}>
-                <option value="4-7">Ages 4–7</option>
-                <option value="8-12">Ages 8–12</option>
-                <option value="13-16">Ages 13–16</option>
+              <select className="input" value={newKidBand} onChange={(e) => setNewKidBand(e.target.value as AgeBand)}>
+                <option value="0-4">Ages 0–4</option>
+                <option value="5-8">Ages 5–8</option>
+                <option value="9-12">Ages 9–12</option>
+                <option value="13-15">Ages 13–15</option>
+                <option value="16-17">Ages 16–17</option>
               </select>
               <button className="btn small" type="submit">Add</button>
             </div>
@@ -464,8 +548,8 @@ export default function App() {
 
           <div className="mini-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <div className="toggle-title">Privacy-First</div>
-              <div className="toggle-desc">Zero browsing history stored</div>
+              <div className="toggle-title">Privacy-First (COPPA / PIPEDA)</div>
+              <div className="toggle-desc">Zero raw browsing history stored</div>
             </div>
             <button className="btn ghost small" style={{ flex: "none" }} onClick={handleExport}>
               Export Data
@@ -475,7 +559,7 @@ export default function App() {
       )}
 
       <div className="footer-row">
-        <span>No spying · Signed policy</span>
+        <span>No spying · Signed policy · Positive Discovery</span>
         <button
           className="link-btn"
           onClick={() => {

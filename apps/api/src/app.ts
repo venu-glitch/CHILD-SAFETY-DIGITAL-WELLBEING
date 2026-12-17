@@ -7,15 +7,26 @@ import {
   AccessModeSchema,
   AgeBandSchema,
   CapabilityStateSchema,
+  ContentClassificationInputSchema,
   EvaluationInputSchema,
   PlatformSchema,
   PolicyConfigSchema,
+  PositivePillarSchema,
   defaultAccessModeForAgeBand,
   defaultAiOriginPolicyForAgeBand,
+  type AgeBand,
   type PolicyConfig,
+  type PositivePillar,
   type SignedPolicyBundle,
 } from "@csdw/policy-schema";
-import { compileAndSignPolicy, evaluatePolicy } from "@csdw/policy-evaluator";
+import {
+  buildPositiveDiscoveryFeed,
+  classifyContentContextual,
+  compileAndSignPolicy,
+  evaluatePolicy,
+  findSafeAlternatives,
+} from "@csdw/policy-evaluator";
+import { CURATED_KIDS_CATALOG, fetchAuthorizedYouTubeVideos } from "./catalog.js";
 import type { AppConfig } from "./config.js";
 import { openDatabase } from "./db.js";
 import {
@@ -30,7 +41,16 @@ import {
   type AccessTokenClaims,
 } from "./security.js";
 
-const AGE_RANK: Record<string, number> = { "4-7": 1, "8-12": 2, "13-16": 3 };
+const AGE_RANK: Record<string, number> = {
+  "0-4": 1,
+  "4-7": 2,
+  "5-8": 2,
+  "8-12": 3,
+  "9-12": 3,
+  "13-15": 4,
+  "13-16": 4,
+  "16-17": 5,
+};
 
 interface DeviceAuth {
   device_id: string;
@@ -181,7 +201,7 @@ export function buildApp(config: AppConfig): FastifyInstance {
   function createDefaultPolicyForProfile(
     familyId: string,
     profileId: string,
-    ageBand: "4-7" | "8-12" | "13-16",
+    ageBand: AgeBand,
     accessMode: "strict" | "guided" | "flexible",
     actorId: string,
     extraConfig: Partial<PolicyConfig> = {}
@@ -213,6 +233,17 @@ export function buildApp(config: AppConfig): FastifyInstance {
           owner_override: false,
           enabled: true,
           note: "Khan Academy Kids",
+        },
+        {
+          id: newId("rul"),
+          dimension: "channel",
+          value: "UC_KHAN_KIDS",
+          action: "allow",
+          author_guardian_id: actorId,
+          author_role: "owner",
+          owner_override: false,
+          enabled: true,
+          note: "Curated Kids Safe ALGO Educational",
         },
         {
           id: newId("rul"),
@@ -1679,6 +1710,88 @@ export function buildApp(config: AppConfig): FastifyInstance {
       });
     });
   }
+
+  // =========================================================================
+  // KIDS SAFE ALGO: CONTEXTUAL CLASSIFIER & POSITIVE CONTENT DISCOVERY
+  // =========================================================================
+
+  app.post("/v1/classify", async (req) => {
+    const input = ContentClassificationInputSchema.parse(req.body);
+    return classifyContentContextual(input);
+  });
+
+  app.get("/v1/discovery/feed", async (req) => {
+    const query = req.query as {
+      age_band?: string;
+      goals?: string;
+      pillar?: string;
+      language?: string;
+      limit?: string;
+      q?: string;
+    };
+    const ageBand = AgeBandSchema.catch("5-8").parse(query.age_band ?? "5-8");
+    const rawGoals = (query.goals ?? "learning,creativity,confidence")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const parsedGoals: PositivePillar[] = rawGoals
+      .map((g) => PositivePillarSchema.safeParse(g))
+      .filter((r): r is { success: true; data: PositivePillar } => r.success)
+      .map((r) => r.data);
+
+    let catalog = [...CURATED_KIDS_CATALOG];
+    if (query.q && query.q.trim().length >= 2) {
+      const ytItems = await fetchAuthorizedYouTubeVideos(`${query.q.trim()} kids educational`, 4);
+      catalog = [...catalog, ...ytItems];
+    }
+    if (query.pillar) {
+      const p = PositivePillarSchema.safeParse(query.pillar);
+      if (p.success) {
+        catalog = catalog.filter((item) => item.pillar === p.data);
+      }
+    }
+
+    const limit = query.limit ? Number(query.limit) : 6;
+    const feed = buildPositiveDiscoveryFeed({
+      catalog,
+      age_band: ageBand,
+      learning_goals: parsedGoals.length > 0 ? parsedGoals : ["learning", "creativity"],
+      language: query.language ?? "English",
+      limit: Number.isFinite(limit) ? limit : 6,
+    });
+
+    return {
+      ...feed,
+      youtube_api_enabled: Boolean(process.env.YOUTUBE_API_KEY),
+    };
+  });
+
+  app.post("/v1/discovery/alternatives", async (req) => {
+    const body = z
+      .object({
+        blocked_title: z.string().min(1),
+        blocked_video_id: z.string().optional(),
+        age_band: AgeBandSchema.default("5-8"),
+        learning_goals: z.array(PositivePillarSchema).optional(),
+        limit: z.number().int().min(1).max(6).default(3),
+      })
+      .parse(req.body);
+
+    const alternatives = findSafeAlternatives({
+      blocked_title: body.blocked_title,
+      blocked_video_id: body.blocked_video_id,
+      catalog: CURATED_KIDS_CATALOG,
+      age_band: body.age_band,
+      learning_goals: body.learning_goals,
+      limit: body.limit,
+    });
+
+    return {
+      friendly_message:
+        "This video isn't part of your viewing choices. Here's something else you might enjoy.",
+      alternatives,
+    };
+  });
 
   return app;
 }
