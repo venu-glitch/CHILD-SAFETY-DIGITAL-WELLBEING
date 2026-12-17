@@ -129,6 +129,25 @@
     });
   }
 
+  function renderRegionChips() {
+    const host = $("regionChips");
+    if (!host || !Array.isArray(local.REGION_PRESETS)) return;
+    host.innerHTML = "";
+    const cur = (settings.languages || ["en"]).slice().sort().join(",");
+    local.REGION_PRESETS.forEach((r) => {
+      const targetSig = r.languages.slice().sort().join(",");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = cur === targetSig ? "chip active" : "chip";
+      btn.textContent = r.label;
+      btn.addEventListener("click", async () => {
+        await saveSettings({ languages: [...r.languages] });
+        showToast(`Region set: ${r.label}`);
+      });
+      host.appendChild(btn);
+    });
+  }
+
   function renderLangChips() {
     const host = $("langChips");
     if (!host) return;
@@ -270,6 +289,7 @@
       showToast(`Switched to Ages ${band}`);
     });
     renderGoalChips();
+    renderRegionChips();
     renderLangChips();
 
     $("tglShorts").checked = Boolean(settings.hideShorts);

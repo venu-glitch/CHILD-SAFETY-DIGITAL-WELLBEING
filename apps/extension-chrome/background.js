@@ -1,47 +1,88 @@
 const DEFAULT_API_BASE = "http://localhost:4000";
 const CATALOG_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
-const CATALOG_SCHEMA_VERSION = "2.5.1";
+const CATALOG_SCHEMA_VERSION = "2.6.0";
 
-// 34 verified official YouTube public Atom feeds across EN, HI, ES, FR (~500+ fresh videos, zero API key)
+// 64 verified official YouTube public Atom feeds across 10 languages & global regions (~900+ fresh videos)
 const CURATED_CHANNELS = [
-  // English (19 channels)
-  { id: "UCLsooMJoIpl_7ux2jvdPB-Q", name: "Super Simple Songs", pillar: "learning", lang: "en", minAge: 0, badge: "Early Learner" },
-  { id: "UCPlwvN0w4qFSP1FllALB92w", name: "Numberblocks", pillar: "learning", lang: "en", minAge: 0, badge: "Math Explorer" },
+  // English — USA, Canada, UAE, India, Global (26 channels)
+  { id: "UCLsooMJoIpl_7ux2jvdPB-Q", name: "Super Simple Songs", pillar: "music", lang: "en", minAge: 0, badge: "Music & Rhymes" },
+  { id: "UCPlwvN0w4qFSP1FllALB92w", name: "Numberblocks", pillar: "chess", lang: "en", minAge: 0, badge: "Math & Logic" },
   { id: "UC5uIZ2KOZZeQDQo_Gsi_qbQ", name: "Cosmic Kids Yoga", pillar: "movement", lang: "en", minAge: 0, badge: "Active Mover" },
   { id: "UC5XMF3Inoi8R9nSI8ChOsdQ", name: "Art for Kids Hub", pillar: "creativity", lang: "en", minAge: 3, badge: "Creative Artist" },
-  { id: "UCc_-hy0u9-oKlNdMKHBudcQ", name: "TheDadLab", pillar: "creativity", lang: "en", minAge: 3, badge: "Science Maker" },
+  { id: "UCc_-hy0u9-oKlNdMKHBudcQ", name: "TheDadLab", pillar: "creativity", lang: "en", minAge: 3, badge: "DIY Maker" },
   { id: "UC2YBT7HYqCbbvzu3kKZ3wnw", name: "GoNoodle", pillar: "movement", lang: "en", minAge: 3, badge: "Move & Groove" },
   { id: "UCxlJ45KjG4XVcQ_hd8j227A", name: "Peekaboo Kidz", pillar: "learning", lang: "en", minAge: 4, badge: "Dr. Binocs" },
   { id: "UC7EFWpvc1wYuUwrtZ_BLi9A", name: "Kids Learning Tube", pillar: "learning", lang: "en", minAge: 4, badge: "Curious Mind" },
   { id: "UCXVCgDuD_QCkI7gTKU7-tpg", name: "Nat Geo Kids", pillar: "learning", lang: "en", minAge: 4, badge: "Nature Explorer" },
   { id: "UCfPyVJEBD7Di1YYjTdS2v8g", name: "Homeschool Pop", pillar: "learning", lang: "en", minAge: 4, badge: "Fun Facts" },
   { id: "UCONtPx56PSebXJOxbFv-2jQ", name: "Crash Course Kids", pillar: "learning", lang: "en", minAge: 5, badge: "Science Explorer" },
-  { id: "UCJyEBMU1xVP2be1-AoGS1BA", name: "Code & AI", pillar: "technology", lang: "en", minAge: 6, badge: "Young Coder" },
+  // Coding for Kids
+  { id: "UCjcQmKeifVUUH5s4E4OrMhg", name: "Scratch Team", pillar: "coding", lang: "en", minAge: 5, badge: "Scratch Coding" },
+  { id: "UCJyEBMU1xVP2be1-AoGS1BA", name: "Code.org & AI", pillar: "coding", lang: "en", minAge: 5, badge: "Coding for Kids" },
+  { id: "UCawsI_mlmPA7Cfld-qZhBQA", name: "griffpatch", pillar: "coding", lang: "en", minAge: 7, badge: "Game Coding" },
+  { id: "UCvjgXvBlbQiydffZU7m1_aw", name: "The Coding Train", pillar: "coding", lang: "en", minAge: 10, badge: "Creative Coding" },
+  // Chess for Kids
+  { id: "UCCDOQrpqLqKVcTCKzqarxLg", name: "ChessNetwork", pillar: "chess", lang: "en", minAge: 7, badge: "Chess Learn" },
+  { id: "UC5kS0l76kC0xOzMPtOmSFGw", name: "Chess.com", pillar: "chess", lang: "en", minAge: 7, badge: "Chess Puzzles" },
+  { id: "UCIsEhwBMPkRHsEgqYAPQHsA", name: "ChessBase India", pillar: "chess", lang: "en", minAge: 8, badge: "Chess India" },
+  { id: "UCQHX6ViZmPsWiYSFAyS0a3Q", name: "GothamChess", pillar: "chess", lang: "en", minAge: 9, badge: "Chess Tactics" },
+  { id: "UCL5YbN5WLFD8dLIegT5QAbA", name: "agadmator's Chess", pillar: "chess", lang: "en", minAge: 9, badge: "Chess Stories" },
+  // Space, Engineering & Confidence
+  { id: "UCLA_DiR1FfKNvjuUpBHmylQ", name: "NASA", pillar: "space", lang: "en", minAge: 6, badge: "NASA Space" },
+  { id: "UCY1kMZp36IQSyNx_9h4mpCg", name: "Mark Rober", pillar: "space", lang: "en", minAge: 7, badge: "Engineer Builder" },
   { id: "UCZYTClx2T1of7BRZ86-8fow", name: "SciShow", pillar: "learning", lang: "en", minAge: 7, badge: "Science Scholar" },
   { id: "UCpVm7bg6pXKo1Pr6k5kxG9A", name: "National Geographic", pillar: "learning", lang: "en", minAge: 7, badge: "World Explorer" },
   { id: "UCsooa4yRKGN_zEE8iknghZA", name: "TED-Ed", pillar: "confidence", lang: "en", minAge: 7, badge: "Big Thinker" },
-  { id: "UCY1kMZp36IQSyNx_9h4mpCg", name: "Mark Rober", pillar: "technology", lang: "en", minAge: 7, badge: "Engineer Builder" },
-  { id: "UCsXVk37bltHxD1rDPwtNM8Q", name: "Kurzgesagt", pillar: "learning", lang: "en", minAge: 9, badge: "Deep Science" },
+  { id: "UCsXVk37bltHxD1rDPwtNM8Q", name: "Kurzgesagt", pillar: "space", lang: "en", minAge: 9, badge: "Deep Science" },
   { id: "UCUHW94eEFW7hkUMVaZz4eDg", name: "minutephysics", pillar: "learning", lang: "en", minAge: 9, badge: "Physics Pro" },
-  { id: "UC6107grRI4m0o2-emgoDnAA", name: "SmarterEveryDay", pillar: "learning", lang: "en", minAge: 9, badge: "Curious Engineer" },
-  // Hindi (6 verified channels)
-  { id: "UCbH4Ii9Htdqc-QgxoV3M0Qw", name: "ChuChuTV Hindi", pillar: "creativity", lang: "hi", minAge: 0, badge: "Kids HI" },
+  { id: "UC6107grRI4m0o2-emgoDnAA", name: "SmarterEveryDay", pillar: "space", lang: "en", minAge: 9, badge: "Curious Engineer" },
+
+  // Arabic — MENA, UAE, Gulf countries (7 channels)
+  { id: "UCPA8k8ZLlWORpytE_00iF4A", name: "SuperSimpleArabic", pillar: "music", lang: "ar", minAge: 0, badge: "Songs AR" },
+  { id: "UCtlcIZVBdFPSAtCoNZsTusg", name: "Learn with Zakaria", pillar: "learning", lang: "ar", minAge: 2, badge: "Zakaria AR" },
+  { id: "UCmYbjzYhTccpD6MN_b964HA", name: "Arabic blooms", pillar: "stories", lang: "ar", minAge: 3, badge: "Stories AR" },
+  { id: "UCuQKih3Ac3NABADQKQdeV6A", name: "Spacetoon", pillar: "stories", lang: "ar", minAge: 4, badge: "Spacetoon AR" },
+  { id: "UCSNkfKl4cU-55Nm-ovsvOHQ", name: "Elzero Web School", pillar: "coding", lang: "ar", minAge: 11, badge: "Coding AR" },
+  { id: "UCqW7G8SmyeEeQYzLOk5tdSg", name: "Da7ee7 - الدحيح", pillar: "learning", lang: "ar", minAge: 11, badge: "Science AR" },
+  { id: "UCEHvaZ336u7TIsUQ2c6SAeQ", name: "دروس أونلاين", pillar: "confidence", lang: "ar", minAge: 11, badge: "Skills AR" },
+
+  // India — Hindi (6), Telugu (3), Tamil (2)
+  { id: "UCbH4Ii9Htdqc-QgxoV3M0Qw", name: "ChuChuTV Hindi", pillar: "music", lang: "hi", minAge: 0, badge: "Kids HI" },
   { id: "UCR_faRupOZjPVB0rAg4sxRQ", name: "Khan Academy India - Hindi", pillar: "learning", lang: "hi", minAge: 6, badge: "Science HI" },
   { id: "UC3HS6gQ79jjn4xHxogw0HiA", name: "Magnet Brains", pillar: "learning", lang: "hi", minAge: 7, badge: "Study HI" },
-  { id: "UCLverqV6G5MER0YXM4LienQ", name: "Vigyan Recharge", pillar: "learning", lang: "hi", minAge: 8, badge: "Science HI" },
-  { id: "UCeVMnSShP_Iviwkknt83cww", name: "CodeWithHarry", pillar: "technology", lang: "hi", minAge: 10, badge: "Coding HI" },
-  { id: "UCBwmMxybNva6P_5VmxjzwqA", name: "Apna College", pillar: "technology", lang: "hi", minAge: 12, badge: "Tech HI" },
-  // Spanish (5 verified channels)
-  { id: "UCCZpm6436NiU__lcBAlEZmQ", name: "Smile and Learn - Español", pillar: "learning", lang: "es", minAge: 3, badge: "Kids ES" },
-  { id: "UCX16cLWl6dCjlZMgUBxgGkA", name: "CuriosaMente", pillar: "learning", lang: "es", minAge: 7, badge: "Science ES" },
-  { id: "UCbdSYaPD-lr1kW27UJuk8Pw", name: "QuantumFracture", pillar: "learning", lang: "es", minAge: 10, badge: "Physics ES" },
-  { id: "UCQX_MZRCaluNKxkywkLEgfA", name: "Date un Vlog", pillar: "learning", lang: "es", minAge: 11, badge: "Physics ES" },
-  { id: "UC3aj05GEEyzdOqYM5FLSFeg", name: "midulive", pillar: "technology", lang: "es", minAge: 12, badge: "Coding ES" },
-  // French (4 verified channels)
+  { id: "UCLverqV6G5MER0YXM4LienQ", name: "Vigyan Recharge", pillar: "space", lang: "hi", minAge: 8, badge: "Science HI" },
+  { id: "UCeVMnSShP_Iviwkknt83cww", name: "CodeWithHarry", pillar: "coding", lang: "hi", minAge: 10, badge: "Coding HI" },
+  { id: "UCBwmMxybNva6P_5VmxjzwqA", name: "Apna College", pillar: "coding", lang: "hi", minAge: 12, badge: "Coding HI" },
+  { id: "UCCdymBMKUtoNmgfam-hxLdQ", name: "ChuChuTV Telugu", pillar: "music", lang: "te", minAge: 0, badge: "Kids TE" },
+  { id: "UCE750MuIvjaYeD5aGUjJcCQ", name: "Telugu badi (తెలుగుబడి)", pillar: "learning", lang: "te", minAge: 7, badge: "Science TE" },
+  { id: "UC4fxiAHHYmtQB4QYT41isnA", name: "Vamsi Bhavani", pillar: "coding", lang: "te", minAge: 11, badge: "Coding TE" },
+  { id: "UClPHwLcsE9zQcIqNRc7VLHw", name: "ChuChuTV Tamil", pillar: "music", lang: "ta", minAge: 0, badge: "Kids TA" },
+  { id: "UCwr-evhuzGZgDFrq_1pLt_A", name: "Error Makes Clever", pillar: "coding", lang: "ta", minAge: 11, badge: "Coding TA" },
+
+  // Canada (French) & Americas (Spanish)
   { id: "UCENv8pH4LkzvuSV_qHIcslg", name: "C'est pas sorcier", pillar: "learning", lang: "fr", minAge: 6, badge: "Science FR" },
   { id: "UCWnfDPdZw6A23UtuBpYBbAg", name: "Dr Nozman", pillar: "learning", lang: "fr", minAge: 8, badge: "Science FR" },
   { id: "UCaNlbnghtwlsGF-KzAFThqA", name: "ScienceEtonnante", pillar: "learning", lang: "fr", minAge: 10, badge: "Science FR" },
-  { id: "UCj_iGliGCkLcHSZ8eqVNPDQ", name: "Grafikart.fr", pillar: "technology", lang: "fr", minAge: 12, badge: "Coding FR" },
+  { id: "UCj_iGliGCkLcHSZ8eqVNPDQ", name: "Grafikart.fr", pillar: "coding", lang: "fr", minAge: 12, badge: "Coding FR" },
+  { id: "UCCZpm6436NiU__lcBAlEZmQ", name: "Smile and Learn - Español", pillar: "learning", lang: "es", minAge: 3, badge: "Kids ES" },
+  { id: "UCX16cLWl6dCjlZMgUBxgGkA", name: "CuriosaMente", pillar: "learning", lang: "es", minAge: 7, badge: "Science ES" },
+  { id: "UCbdSYaPD-lr1kW27UJuk8Pw", name: "QuantumFracture", pillar: "space", lang: "es", minAge: 10, badge: "Physics ES" },
+  { id: "UCQX_MZRCaluNKxkywkLEgfA", name: "Date un Vlog", pillar: "space", lang: "es", minAge: 11, badge: "Physics ES" },
+  { id: "UC3aj05GEEyzdOqYM5FLSFeg", name: "midulive", pillar: "coding", lang: "es", minAge: 12, badge: "Coding ES" },
+
+  // Japan (4), China/Mandarin (3), South Korea (4)
+  { id: "UCFYikUxvZ2sxD_P8efgFFvw", name: "Super Simple 日本語", pillar: "music", lang: "ja", minAge: 0, badge: "Songs JP" },
+  { id: "UCip8ve30-AoX2y2OtAAmqFA", name: "NHK", pillar: "learning", lang: "ja", minAge: 5, badge: "NHK JP" },
+  { id: "UC46u5qG6vqDdrNYgqRVvq3Q", name: "GENKI LABO", pillar: "learning", lang: "ja", minAge: 6, badge: "Science JP" },
+  { id: "UCqmWJJolqAgjIdLqK3zD1QQ", name: "Yobinori Math & Physics", pillar: "chess", lang: "ja", minAge: 12, badge: "Math JP" },
+  { id: "UCttafJi4SCirZhlxsxISbyA", name: "寶寶巴士 BabyBus ZH", pillar: "music", lang: "zh", minAge: 0, badge: "Kids ZH" },
+  { id: "UCipQJmg3yqouy6MRtPv_0Bg", name: "Little Fox Chinese", pillar: "stories", lang: "zh", minAge: 3, badge: "Stories ZH" },
+  { id: "UCdEpz2A4DzV__4C1x2quKLw", name: "PAPAYA 電腦教室", pillar: "coding", lang: "zh", minAge: 10, badge: "Coding ZH" },
+  { id: "UCrZOiJyMbXpZ8T5snCIJaLA", name: "GrandmaCan Coding ZH", pillar: "coding", lang: "zh", minAge: 11, badge: "Coding ZH" },
+  { id: "UCcdwLMPsaU2ezNSJU1nFoBQ", name: "Pinkfong Kids", pillar: "music", lang: "ko", minAge: 0, badge: "Pinkfong KO" },
+  { id: "UCx_dzPI6efSohgtOkAG43-A", name: "EBS 키즈", pillar: "learning", lang: "ko", minAge: 3, badge: "EBS Kids KO" },
+  { id: "UCl_tB4AqPkkxuYcJQHz6dMw", name: "EBSCulture (EBS 교양)", pillar: "learning", lang: "ko", minAge: 7, badge: "EBS KO" },
+  { id: "UCQNE2JmbasNYbjGAcuBiRRg", name: "조코딩 JoCoding", pillar: "coding", lang: "ko", minAge: 11, badge: "Coding KO" },
 ];
 
 function todayKey() {
@@ -187,18 +228,34 @@ async function fetchLiveCatalog(force = false) {
   ];
 
   catalogFetchInFlight = (async () => {
-    const results = await Promise.allSettled(
-      allChannels.map(async (ch) => {
-        const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`);
-        if (!res.ok) return [];
-        const xml = await res.text();
-        return parseAtomFeed(xml, ch);
-      })
-    );
+    const fetchOne = async (ch) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch.id}`);
+          if (res.ok) {
+            const xml = await res.text();
+            return parseAtomFeed(xml, ch);
+          }
+          if (res.status !== 503 && res.status !== 429) return [];
+        } catch {
+          // retry once on transient network hiccup
+        }
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      return [];
+    };
 
-    const perChannel = results
-      .filter((r) => r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0)
-      .map((r) => r.value);
+    const perChannel = [];
+    const BATCH_SIZE = 10;
+    for (let i = 0; i < allChannels.length; i += BATCH_SIZE) {
+      const batch = allChannels.slice(i, i + BATCH_SIZE);
+      const settled = await Promise.allSettled(batch.map(fetchOne));
+      for (const r of settled) {
+        if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
+          perChannel.push(r.value);
+        }
+      }
+    }
 
     const interleaved = [];
     const seen = new Set();

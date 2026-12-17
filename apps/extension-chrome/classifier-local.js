@@ -60,17 +60,35 @@
 
   const LANGUAGES = [
     { id: "en", label: "English" },
-    { id: "fr", label: "Français" },
-    { id: "hi", label: "हिन्दी" },
-    { id: "es", label: "Español" },
+    { id: "ar", label: "العربية (MENA/UAE)" },
+    { id: "hi", label: "हिन्दी (India)" },
+    { id: "te", label: "తెలుగు (India)" },
+    { id: "ta", label: "தமிழ் (India)" },
+    { id: "fr", label: "Français (Canada)" },
+    { id: "es", label: "Español (US/LatAm)" },
+    { id: "ja", label: "日本語 (Japan)" },
+    { id: "zh", label: "中文 (China)" },
+    { id: "ko", label: "한국어 (Korea)" },
+  ];
+
+  const REGION_PRESETS = [
+    { id: "us_ca", label: "USA / Canada", languages: ["en", "fr", "es"] },
+    { id: "mena", label: "MENA / UAE / Gulf", languages: ["ar", "en"] },
+    { id: "india", label: "India", languages: ["en", "hi", "te", "ta"] },
+    { id: "east_asia", label: "Japan / China / Korea", languages: ["ja", "zh", "ko", "en"] },
+    { id: "global", label: "All Languages", languages: ["en", "ar", "hi", "te", "ta", "fr", "es", "ja", "zh", "ko"] },
   ];
 
   const POSITIVE_PILLARS = [
-    { id: "learning", label: "Science & Learning", query: "science experiments for kids educational" },
-    { id: "creativity", label: "Art & Creativity", query: "step by step drawing origami craft for kids" },
+    { id: "learning", label: "Science & Nature", query: "science experiments for kids educational" },
+    { id: "coding", label: "Coding & Robotics", query: "scratch coding robotics beginner for kids" },
+    { id: "chess", label: "Chess & Logic", query: "chess for kids beginner puzzles math" },
+    { id: "space", label: "Space & Engineering", query: "nasa space rockets engineering for kids" },
+    { id: "creativity", label: "Art & DIY", query: "step by step drawing origami craft for kids" },
+    { id: "music", label: "Music & Rhymes", query: "educational kids songs rhymes" },
+    { id: "stories", label: "Stories & Culture", query: "animated moral stories for kids" },
+    { id: "movement", label: "Sports & Movement", query: "kids fun indoor yoga stretching workout" },
     { id: "confidence", label: "Confidence & Skills", query: "storytelling public speaking confidence for kids" },
-    { id: "movement", label: "Movement & Sports", query: "kids fun indoor yoga stretching workout" },
-    { id: "technology", label: "Coding & Tech", query: "scratch coding robotics beginner for kids" },
   ];
 
   // Verified live YouTube educational videos with real thumbnails (verified via YouTube oEmbed)
@@ -140,7 +158,7 @@
       videoId: "jXUZaf5D12A",
       title: "What is Scratch? Creative Coding for Kids",
       channel: "Scratch Team",
-      pillar: "technology",
+      pillar: "coding",
       lang: "en",
       minAge: 5,
       skillBadge: "Junior Builder",
@@ -373,6 +391,7 @@
     AGE_BAND_RANK,
     AGE_BAND_DEFAULTS,
     LANGUAGES,
+    REGION_PRESETS,
     POSITIVE_PILLARS,
     POSITIVE_ALTERNATIVES,
     isChannelBlocked,
