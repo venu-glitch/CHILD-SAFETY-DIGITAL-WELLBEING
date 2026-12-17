@@ -67,6 +67,22 @@
     const remotePaused = Boolean(st.devicePaused);
     const usage = st.usageToday && st.usageToday.date === todayKey() ? st.usageToday.minutes : 0;
     const blocked = st.blockedToday && st.blockedToday.date === todayKey() ? st.blockedToday.count : 0;
+    const blockedItems = st.blockedToday && st.blockedToday.date === todayKey() ? st.blockedToday.items || [] : [];
+
+    const logEl = $("filteredLogList");
+    if (logEl) {
+      if (blockedItems.length === 0) {
+        logEl.textContent = "No unsafe videos filtered yet today.";
+      } else {
+        logEl.innerHTML = "";
+        blockedItems.slice(0, 6).forEach((entry) => {
+          const row = document.createElement("div");
+          row.style.cssText = "padding:4px 0;border-bottom:1px solid #eef4f0;font-size:11px;color:#143026;";
+          row.textContent = `• ${entry.title} (${entry.reason})`;
+          logEl.appendChild(row);
+        });
+      }
+    }
 
     const pill = $("statusPill");
     $("setupView").classList.add("hidden");

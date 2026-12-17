@@ -134,10 +134,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === "INCREMENT_BLOCKED") {
     const inc = Number(msg.count || 1);
+    const items = Array.isArray(msg.items) ? msg.items : [];
     chrome.storage.local.get(["blockedToday"], async (st) => {
       const key = todayKey();
-      const prev = st.blockedToday && st.blockedToday.date === key ? st.blockedToday : { date: key, count: 0 };
-      const blockedToday = { date: key, count: prev.count + inc };
+      const prev =
+        st.blockedToday && st.blockedToday.date === key
+          ? st.blockedToday
+          : { date: key, count: 0, items: [] };
+      const mergedItems = [...items, ...(prev.items || [])].slice(0, 15);
+      const blockedToday = { date: key, count: prev.count + inc, items: mergedItems };
       await chrome.storage.local.set({ blockedToday });
       sendResponse({ ok: true, blockedToday });
     });

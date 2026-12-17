@@ -17,6 +17,7 @@
     "ytd-compact-video-renderer",
     "ytd-video-renderer",
     "ytd-grid-video-renderer",
+    "yt-lockup-view-model",
     "ytm-compact-video-renderer",
     "ytm-video-with-context-renderer",
   ];
@@ -77,16 +78,21 @@
     const altCards = alternatives
       .map((entry) => {
         const it = entry.item || entry;
-        const href = it.searchQuery
-          ? `https://www.youtube.com/results?search_query=${encodeURIComponent(it.searchQuery)}`
-          : it.youtube_embed_id
-            ? `https://www.youtube.com/watch?v=${encodeURIComponent(it.youtube_embed_id)}`
+        const vid = it.videoId || it.youtube_embed_id;
+        const href = vid
+          ? `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`
+          : it.searchQuery
+            ? `https://www.youtube.com/results?search_query=${encodeURIComponent(it.searchQuery)}`
             : "https://www.youtube.com/";
+        const thumb = vid ? `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg` : "";
         const badge = it.skillBadge || it.skill_badge || "Positive Pick";
         return `
-          <a href="${href}" style="display:block;text-align:left;padding:11px 14px;border-radius:12px;border:1px solid #d5e6dc;background:#f6fbf8;color:#143026;text-decoration:none;margin-bottom:8px;transition:background .15s;">
-            <div style="font-weight:700;font-size:14px;margin-bottom:2px;">${escapeHtml(it.title)}</div>
-            <div style="font-size:12px;color:#4e6b5c;">${escapeHtml(it.channel)} · <strong style="color:#0f7a53;">${escapeHtml(badge)}</strong></div>
+          <a href="${href}" style="display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:12px;border:1px solid #d5e6dc;background:#f6fbf8;color:#143026;text-decoration:none;margin-bottom:8px;">
+            ${thumb ? `<img src="${thumb}" alt="" style="width:84px;height:48px;object-fit:cover;border-radius:8px;flex-shrink:0;" />` : ""}
+            <div style="min-width:0;">
+              <div style="font-weight:700;font-size:13px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.title)}</div>
+              <div style="font-size:11px;color:#4e6b5c;">${escapeHtml(it.channel)} · <strong style="color:#0f7a53;">${escapeHtml(badge)}</strong></div>
+            </div>
           </a>`;
       })
       .join("");
@@ -182,18 +188,22 @@
     const picks = local.getPositiveAlternatives(currentSettings.ageBand, goals, 6);
     const cardsHtml = picks
       .map((it) => {
-        const href = `https://www.youtube.com/results?search_query=${encodeURIComponent(it.searchQuery)}`;
+        const vid = it.videoId;
+        const href = vid
+          ? `https://www.youtube.com/watch?v=${encodeURIComponent(vid)}`
+          : `https://www.youtube.com/results?search_query=${encodeURIComponent(it.searchQuery)}`;
+        const thumb = vid ? `https://i.ytimg.com/vi/${encodeURIComponent(vid)}/hqdefault.jpg` : "";
         const isGoal = goals.includes(it.pillar);
         return `
-          <a href="${href}" style="display:flex;flex-direction:column;justify-content:space-between;padding:14px;border-radius:14px;border:1px solid ${isGoal ? "#9bd6ba" : "#d7e7df"};background:#ffffff;color:#143026;text-decoration:none;box-shadow:0 2px 8px rgba(20,48,38,0.04);">
+          <a href="${href}" style="display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;border-radius:14px;border:1px solid ${isGoal ? "#9bd6ba" : "#d7e7df"};background:#ffffff;color:#143026;text-decoration:none;box-shadow:0 2px 8px rgba(20,48,38,0.05);">
             <div>
-              <div style="display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:${isGoal ? "#e6f6ee" : "#f1f5f9"};color:${isGoal ? "#0f7a53" : "#475569"};margin-bottom:8px;">
-                ${escapeHtml(it.skillBadge)}
+              ${thumb ? `<div style="position:relative;aspect-ratio:16/9;background:#e6f6ee;overflow:hidden;"><img src="${thumb}" alt="${escapeHtml(it.title)}" style="width:100%;height:100%;object-fit:cover;display:block;" /><span style="position:absolute;top:8px;left:8px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(15,122,83,0.92);color:#ffffff;">${escapeHtml(it.skillBadge)}</span></div>` : ""}
+              <div style="padding:11px 12px 6px;">
+                <div style="font-weight:700;font-size:14px;line-height:1.35;margin-bottom:3px;">${escapeHtml(it.title)}</div>
+                <div style="font-size:12px;color:#527061;">${escapeHtml(it.channel)}</div>
               </div>
-              <div style="font-weight:700;font-size:14px;line-height:1.35;margin-bottom:4px;">${escapeHtml(it.title)}</div>
-              <div style="font-size:12px;color:#527061;margin-bottom:8px;">${escapeHtml(it.channel)}</div>
             </div>
-            <div style="font-size:11px;color:#0f5f42;background:#f4faf6;padding:6px 8px;border-radius:8px;">
+            <div style="margin:6px 12px 11px;font-size:11px;color:#0f5f42;background:#f4faf6;padding:6px 8px;border-radius:8px;">
               Off-screen: ${escapeHtml(it.offlinePrompt)}
             </div>
           </a>`;
@@ -230,27 +240,46 @@
     }
   }
 
+  let pageBlockedCount = 0;
+
+  function updatePageFilterBadge() {
+    const existing = document.getElementById("ksa-page-filter-badge");
+    if (pageBlockedCount <= 0 || window.location.pathname === "/") {
+      if (existing) existing.remove();
+      return;
+    }
+    const badge = existing || document.createElement("div");
+    badge.id = "ksa-page-filter-badge";
+    badge.style.cssText =
+      "position:fixed;bottom:16px;right:16px;z-index:2147483630;padding:8px 14px;border-radius:999px;background:#0f7a53;color:#ffffff;font-family:system-ui,sans-serif;font-size:12px;font-weight:700;box-shadow:0 6px 18px rgba(15,122,83,0.28);";
+    badge.textContent = `Kids Safe ALGO · Filtered ${pageBlockedCount} video${pageBlockedCount === 1 ? "" : "s"} on this page`;
+    if (!existing) document.body.appendChild(badge);
+  }
+
   function filterFeedAndSidebarCards() {
-    let newlyBlocked = 0;
+    const newlyBlockedItems = [];
     for (const sel of CARD_SELECTORS) {
       document.querySelectorAll(sel).forEach((card) => {
+        if (card.closest("#ksa-positive-bar")) return;
         if (card.dataset.ksaAge === currentSettings.ageBand && card.dataset.ksaSlop === String(currentSettings.filterAiSlop)) {
           return;
         }
         card.dataset.ksaAge = currentSettings.ageBand;
         card.dataset.ksaSlop = String(currentSettings.filterAiSlop);
 
-        const titleEl = card.querySelector("#video-title, h3, .media-item-headline");
+        const titleEl = card.querySelector(
+          "#video-title, h3 a, h3, .yt-lockup-metadata-view-model-wiz__title, .media-item-headline"
+        );
         const channelEl = card.querySelector("ytd-channel-name, #channel-name, .ytd-channel-name");
-        const title = (titleEl?.textContent || card.textContent || "").trim().slice(0, 220);
-        const channel = (channelEl?.textContent || "").trim().slice(0, 100);
+        const title = (titleEl?.textContent || titleEl?.getAttribute("aria-label") || card.textContent || "").trim().slice(0, 140);
+        const channel = (channelEl?.textContent || "").trim().slice(0, 80);
         if (!title) return;
 
         // Also hide Shorts cards inside search/home feeds when hideShorts is active
         const hasShortsLink = Boolean(card.querySelector('a[href^="/shorts/"]'));
         if (currentSettings.hideShorts && hasShortsLink) {
           card.style.display = "none";
-          newlyBlocked++;
+          newlyBlockedItems.push({ title: title.slice(0, 70), reason: "Shorts hidden" });
           return;
         }
 
@@ -263,18 +292,26 @@
 
         if (verdict.severity === "block" || verdict.severity === "age_restricted") {
           card.style.display = "none";
-          newlyBlocked++;
+          newlyBlockedItems.push({
+            title: title.slice(0, 70),
+            reason: verdict.risks?.[0] || verdict.severity,
+          });
         } else {
           card.style.display = "";
         }
       });
     }
 
-    if (newlyBlocked > 0) {
-      blockedCountSession += newlyBlocked;
-      chrome.runtime.sendMessage({ type: "INCREMENT_BLOCKED", count: newlyBlocked }, () => {
-        void chrome.runtime.lastError;
-      });
+    if (newlyBlockedItems.length > 0) {
+      blockedCountSession += newlyBlockedItems.length;
+      pageBlockedCount += newlyBlockedItems.length;
+      updatePageFilterBadge();
+      chrome.runtime.sendMessage(
+        { type: "INCREMENT_BLOCKED", count: newlyBlockedItems.length, items: newlyBlockedItems.slice(0, 5) },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
     }
   }
 
@@ -301,9 +338,16 @@
 
     if (verdict.severity === "block" || verdict.severity === "age_restricted") {
       const alts = local.getPositiveAlternatives(currentSettings.ageBand, currentSettings.learningGoals, 3);
-      chrome.runtime.sendMessage({ type: "INCREMENT_BLOCKED", count: 1 }, () => {
-        void chrome.runtime.lastError;
-      });
+      chrome.runtime.sendMessage(
+        {
+          type: "INCREMENT_BLOCKED",
+          count: 1,
+          items: [{ title: title.slice(0, 70), reason: verdict.risks?.[0] || verdict.severity }],
+        },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
       showFriendlyOverlay({
         title: "Let's Pick Something Better",
         detail: verdict.friendlyMessage || "This video isn't part of your viewing choices. Here's something else you might enjoy:",
@@ -419,6 +463,8 @@
   // React cleanly to YouTube SPA navigation
   window.addEventListener("yt-navigate-finish", () => {
     lastCheckedWatchUrl = "";
+    pageBlockedCount = 0;
+    updatePageFilterBadge();
     removeOverlay();
     scheduleScan();
   });
