@@ -110,6 +110,8 @@ export const PlatformSchema = z.enum([
   "child_web_player",
   "android",
   "ios",
+  "android_tv",
+  "tv_web",
   "chrome_extension",
   "firefox_extension",
   "router_dns",

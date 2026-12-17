@@ -7,6 +7,7 @@ async function getState() {
     "deviceToken",
     "signedBundle",
     "activeProfile",
+    "devicePaused",
     "lastServerTimeUtc",
     "lastSyncMs",
     "capabilityState",
@@ -23,7 +24,7 @@ async function syncPolicyAndHeartbeat() {
       headers: { "x-device-token": st.deviceToken },
     });
     if (polRes.status === 401) {
-      await chrome.storage.local.set({ capabilityState: "paused" });
+      await chrome.storage.local.set({ capabilityState: "paused", devicePaused: true });
       return;
     }
     if (polRes.ok) {
@@ -31,9 +32,10 @@ async function syncPolicyAndHeartbeat() {
       await chrome.storage.local.set({
         signedBundle: data.signed_bundle,
         activeProfile: data.active_profile,
+        devicePaused: Boolean(data.device_paused),
         lastServerTimeUtc: data.server_time_utc,
         lastSyncMs: Date.now(),
-        capabilityState: "active",
+        capabilityState: data.device_paused ? "paused" : "active",
       });
     }
 
@@ -46,7 +48,7 @@ async function syncPolicyAndHeartbeat() {
       body: JSON.stringify({
         device_wall_time_utc: new Date().toISOString(),
         policy_version: st.signedBundle?.payload?.version ?? 0,
-        capability_state: "active",
+        capability_state: st.devicePaused ? "paused" : "active",
       }),
     });
   } catch {
@@ -55,11 +57,11 @@ async function syncPolicyAndHeartbeat() {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create("csdw-sync", { periodInMinutes: 2 });
+  chrome.alarms.create("ksa-sync", { periodInMinutes: 1 });
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "csdw-sync") {
+  if (alarm.name === "ksa-sync") {
     syncPolicyAndHeartbeat();
   }
 });
@@ -69,6 +71,47 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     syncPolicyAndHeartbeat().then(() => sendResponse({ ok: true }));
     return true;
   }
+
+  if (msg.type === "CLASSIFY_AND_ALTERNATIVES") {
+    getState().then(async (st) => {
+      const apiBase = st.apiBase || DEFAULT_API_BASE;
+      const ageBand = st.activeProfile?.age_band || "5-8";
+      try {
+        const clsRes = await fetch(`${apiBase}/v1/classify`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title: msg.title || "",
+            channel: msg.channel || "",
+            age_band: ageBand,
+            surface: msg.surface || "watch",
+          }),
+        });
+        const classification = clsRes.ok ? await clsRes.json() : null;
+        let alternatives = [];
+        if (classification && (classification.severity === "block" || classification.severity === "age_restricted")) {
+          const altRes = await fetch(`${apiBase}/v1/discovery/alternatives`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              blocked_title: msg.title || "Video",
+              age_band: ageBand,
+              limit: 3,
+            }),
+          });
+          if (altRes.ok) {
+            const altJson = await altRes.json();
+            alternatives = altJson.alternatives || [];
+          }
+        }
+        sendResponse({ ok: true, classification, alternatives });
+      } catch {
+        sendResponse({ ok: false });
+      }
+    });
+    return true;
+  }
+
   if (msg.type === "ASK_PARENT") {
     getState().then(async (st) => {
       if (!st.deviceToken || !st.activeProfile) return sendResponse({ ok: false });

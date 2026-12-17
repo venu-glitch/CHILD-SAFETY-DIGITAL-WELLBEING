@@ -293,5 +293,21 @@ describe("CSDW Production API End-to-End Integration", () => {
     });
     expect(altRes.statusCode).toBe(200);
     expect(altRes.json().alternatives.length).toBe(3);
+
+    // Parent feedback loop
+    const fbRes = await app.inject({
+      method: "POST",
+      url: "/v1/classify/feedback",
+      headers: { authorization: `Bearer ${accessToken}` },
+      payload: {
+        title: "Medieval Castles Explained",
+        age_band: "9-12",
+        reported_severity: "caution",
+        parent_expected_severity: "safe",
+        note: "Great museum documentary",
+      },
+    });
+    expect(fbRes.statusCode).toBe(200);
+    expect(fbRes.json().recorded).toBe(true);
   });
 });

@@ -259,6 +259,41 @@ export default function App() {
     }
   }
 
+  async function handlePauseDevice(dev: Device) {
+    if (!token) return;
+    const nextPaused = dev.capability_state !== "paused";
+    try {
+      await apiRequest(`/v1/devices/${dev.id}/pause`, {
+        method: "POST",
+        token,
+        body: { paused: nextPaused },
+      });
+      notify(nextPaused ? `${dev.display_name} paused` : `${dev.display_name} resumed`);
+      await refresh(token);
+    } catch (e) {
+      notify((e as Error).message, true);
+    }
+  }
+
+  async function handleFeedback(expected: "safe" | "block") {
+    if (!token || !checkResult || !checkTitle.trim()) return;
+    try {
+      await apiRequest("/v1/classify/feedback", {
+        method: "POST",
+        token,
+        body: {
+          title: checkTitle.trim(),
+          age_band: activeKid?.age_band ?? "5-8",
+          reported_severity: checkResult.severity,
+          parent_expected_severity: expected,
+        },
+      });
+      notify("Feedback saved — thank you!");
+    } catch (e) {
+      notify((e as Error).message, true);
+    }
+  }
+
   async function handleExport() {
     if (!token) return;
     const data = await apiRequest<unknown>("/v1/privacy/export", { token });
@@ -516,9 +551,35 @@ export default function App() {
               <div className="toggle-desc" style={{ background: "#f2f8f5", padding: 8, borderRadius: 8 }}>
                 <strong>{checkResult.severity.toUpperCase()}</strong> · Min age {checkResult.recommended_min_age}+ · Edu {checkResult.educational_score}/100
                 <div>{checkResult.context_note}</div>
+                <div className="btn-row" style={{ marginTop: 6 }}>
+                  <button type="button" className="btn ghost small" onClick={() => handleFeedback("safe")}>Actually Safe</button>
+                  <button type="button" className="btn ghost small" onClick={() => handleFeedback("block")}>Should Block</button>
+                </div>
               </div>
             )}
           </form>
+
+          {activeDevices.length > 0 && (
+            <div className="mini-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="toggle-title">Remote Device Pause</div>
+              {activeDevices.map((d) => (
+                <div key={d.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{d.display_name}</div>
+                    <div className="toggle-desc">{d.capability_state === "paused" ? "Paused remotely" : "Active"}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`btn small ${d.capability_state === "paused" ? "" : "ghost"}`}
+                    style={{ flex: "none" }}
+                    onClick={() => handlePauseDevice(d)}
+                  >
+                    {d.capability_state === "paused" ? "Resume" : "Pause"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="mini-card">
             <div className="toggle-title" style={{ marginBottom: 6 }}>Pair a Kids Device</div>

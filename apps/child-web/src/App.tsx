@@ -112,6 +112,7 @@ export default function App() {
   const [boundProfiles, setBoundProfiles] = useState<BoundProfile[]>([]);
   const [dailyLimit, setDailyLimit] = useState(60);
   const [policyVersion, setPolicyVersion] = useState(1);
+  const [devicePaused, setDevicePaused] = useState(false);
 
   const [activePillar, setActivePillar] = useState<string>("all");
   const [discoveryItems, setDiscoveryItems] = useState<CatalogItem[]>([]);
@@ -172,6 +173,7 @@ export default function App() {
     setBoundProfiles(data.bound_profiles ?? []);
     setDailyLimit(data.signed_bundle.payload.schedule.daily_limit_minutes);
     setPolicyVersion(data.signed_bundle.payload.version);
+    setDevicePaused(Boolean(data.device_paused));
     loadDiscovery(data.active_profile.age_band, activePillar);
   }
 
@@ -331,6 +333,13 @@ export default function App() {
       </div>
 
       {toast && <div className="toast">{toast}</div>}
+
+      {devicePaused && (
+        <div className="blocked-box" style={{ marginBottom: 12 }}>
+          <div className="blocked-title">Screen Time Paused</div>
+          <div className="blocked-msg">Your parent paused this device for a quick break. Tap Refresh when they resume it!</div>
+        </div>
+      )}
 
       <div className="profile-bar">
         {boundProfiles.map((bp) => (

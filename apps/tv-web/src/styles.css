@@ -1,0 +1,240 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: radial-gradient(circle at top, #123328 0%, #091a14 100%);
+  color: #eef8f3;
+  min-height: 100vh;
+}
+
+.tv-shell {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 36px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tv-center {
+  justify-content: center;
+  align-items: center;
+}
+
+.tv-setup {
+  max-width: 540px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(114, 214, 173, 0.25);
+  border-radius: 24px;
+  padding: 36px;
+  text-align: center;
+}
+
+.tv-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(20, 184, 122, 0.2);
+  color: #6ee7b7;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.tv-setup h1 {
+  margin: 0 0 10px;
+  font-size: 32px;
+}
+
+.tv-setup p {
+  color: #b7d6c8;
+  font-size: 16px;
+  margin: 0 0 22px;
+}
+
+.tv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.tv-brand {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.tv-sub {
+  color: #9ec5b4;
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.tv-profiles,
+.tv-pillars,
+.tv-pair-row,
+.tv-pin-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tv-pair-row {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.tv-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.tv-pill,
+.tv-btn {
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: #eef8f3;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.tv-pill.active,
+.tv-btn.primary {
+  background: #10b981;
+  border-color: #6ee7b7;
+  color: #052e1e;
+}
+
+.tv-pill:focus,
+.tv-btn:focus {
+  outline: none;
+  border-color: #ffffff;
+  transform: scale(1.04);
+}
+
+.tv-input {
+  background: rgba(255, 255, 255, 0.09);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+.tv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.tv-card {
+  text-align: left;
+  background: rgba(255, 255, 255, 0.07);
+  border: 3px solid transparent;
+  border-radius: 20px;
+  padding: 22px;
+  color: #eef8f3;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.tv-card.focused,
+.tv-card:focus,
+.tv-card:hover {
+  outline: none;
+  transform: scale(1.03);
+  border-color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.tv-card-tag {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6ee7b7;
+  margin-bottom: 10px;
+}
+
+.tv-card-title {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.tv-card-sub {
+  font-size: 14px;
+  color: #a9cebd;
+}
+
+.tv-player-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tv-player-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.tv-player-top h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.tv-frame {
+  width: 100%;
+  height: 460px;
+  border: 0;
+  border-radius: 20px;
+  background: #000;
+}
+
+.tv-activity,
+.tv-footer {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(110, 231, 183, 0.28);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-size: 15px;
+  color: #d7f5e8;
+  text-align: center;
+}
+
+.tv-pin-bar {
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+
+.tv-note {
+  margin-top: 12px;
+  color: #fca5a5;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .tv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

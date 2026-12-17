@@ -1164,8 +1164,13 @@ export function buildApp(config: AppConfig): FastifyInstance {
       )
       .all(deviceId);
 
+    const devRow = db
+      .prepare("SELECT capability_state FROM devices WHERE id = ?")
+      .get(deviceId) as { capability_state: string } | undefined;
+
     return {
       server_time_utc: now,
+      device_paused: devRow?.capability_state === "paused",
       active_profile: {
         id: activeBinding.profile_id,
         display_name: activeBinding.display_name,
@@ -1175,6 +1180,23 @@ export function buildApp(config: AppConfig): FastifyInstance {
       bound_profiles: allBindings,
       signed_bundle: JSON.parse(pol.signed_bundle_json),
     };
+  });
+
+  app.post("/v1/devices/:deviceId/pause", async (req, reply) => {
+    const g = requireGuardian(req);
+    const { deviceId } = req.params as { deviceId: string };
+    const body = z.object({ paused: z.boolean() }).parse(req.body);
+    const dev = db
+      .prepare("SELECT id, display_name FROM devices WHERE id = ? AND family_id = ?")
+      .get(deviceId, g.family_id) as { id: string; display_name: string } | undefined;
+    if (!dev) return reply.status(404).send({ error: "Device not found" });
+
+    const nextState = body.paused ? "paused" : "active";
+    db.prepare("UPDATE devices SET capability_state = ? WHERE id = ?").run(nextState, deviceId);
+    writeAudit(g.family_id, g.sub, body.paused ? "DEVICE_PAUSED_REMOTE" : "DEVICE_RESUMED_REMOTE", "device", deviceId, {
+      display_name: dev.display_name,
+    });
+    return { device_id: deviceId, paused: body.paused, capability_state: nextState };
   });
 
   app.post("/v1/devices/:deviceId/heartbeat", async (req) => {
@@ -1718,6 +1740,26 @@ export function buildApp(config: AppConfig): FastifyInstance {
   app.post("/v1/classify", async (req) => {
     const input = ContentClassificationInputSchema.parse(req.body);
     return classifyContentContextual(input);
+  });
+
+  app.post("/v1/classify/feedback", async (req) => {
+    const g = requireGuardian(req);
+    const body = z
+      .object({
+        title: z.string().min(1),
+        age_band: AgeBandSchema,
+        reported_severity: z.enum(["safe", "caution", "age_restricted", "block"]),
+        parent_expected_severity: z.enum(["safe", "caution", "age_restricted", "block"]),
+        note: z.string().max(300).optional(),
+      })
+      .parse(req.body);
+    writeAudit(g.family_id, g.sub, "CLASSIFIER_FEEDBACK", "classification", body.title.slice(0, 80), {
+      age_band: body.age_band,
+      reported_severity: body.reported_severity,
+      parent_expected_severity: body.parent_expected_severity,
+      note: body.note ?? "",
+    });
+    return { recorded: true, message: "Thank you — your feedback helps improve age accuracy." };
   });
 
   app.get("/v1/discovery/feed", async (req) => {
